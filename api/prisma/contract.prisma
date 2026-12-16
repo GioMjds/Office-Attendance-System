@@ -1,0 +1,377 @@
+// use prisma-8
+
+types {
+  Code     = String(storage: varchar, length: 32)
+  Name     = String(storage: varchar, length: 120)
+  Email    = String(storage: varchar, length: 254)
+  Label    = String(storage: varchar, length: 100)
+  Note     = String(storage: varchar, length: 500)
+  Timezone = String(storage: varchar, length: 64)
+}
+
+enum Role {
+  @@type("pg/text@1")
+  EMPLOYEE = "employee"
+  MANAGER  = "manager"
+  HR       = "hr"
+  PAYROLL  = "payroll"
+}
+
+enum EmployeeStatus {
+  @@type("pg/text@1")
+  ACTIVE   = "active"
+  INACTIVE = "inactive"
+}
+
+enum PunchType {
+  @@type("pg/text@1")
+  CLOCK_IN  = "in"
+  CLOCK_OUT = "out"
+}
+
+enum PunchSource {
+  @@type("pg/text@1")
+  WEB        = "web"
+  ADJUSTMENT = "adjustment"
+  CORRECTION = "correction"
+}
+
+enum DayStatus {
+  @@type("pg/text@1")
+  PRESENT    = "present"
+  LATE       = "late"
+  ABSENT     = "absent"
+  ON_LEAVE   = "on_leave"
+  HOLIDAY    = "holiday"
+  INCOMPLETE = "incomplete"
+}
+
+enum LeaveStatus {
+  @@type("pg/text@1")
+  PENDING   = "pending"
+  APPROVED  = "approved"
+  REJECTED  = "rejected"
+  CANCELLED = "cancelled"
+}
+
+enum LedgerReason {
+  @@type("pg/text@1")
+  ACCRUAL    = "accrual"
+  REQUEST    = "request"
+  REVERSAL   = "reversal"
+  ADJUSTMENT = "adjustment"
+}
+
+enum PeriodStatus {
+  @@type("pg/text@1")
+  OPEN     = "open"
+  LOCKED   = "locked"
+  EXPORTED = "exported"
+}
+
+type ShiftSnapshot {
+  shiftTemplateId String
+  name            String
+  startTime       String
+  endTime         String
+  crossesMidnight Boolean
+  graceMinutes    Int
+  breakMinutes    Int
+  timezone        String
+}
+
+model Office {
+  id        Uuid               @id @onCreate(uuid(7))
+  name      Name               @unique
+  timezone  Timezone
+  createdAt temporal.CreatedAt @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  departments Department[]
+  employees   Employee[]
+  holidays    Holiday[]
+
+  @@map("office")
+}
+
+model Department {
+  id        Uuid               @id @onCreate(uuid(7))
+  name      Name
+  officeId  Uuid               @map("office_id")
+  createdAt temporal.CreatedAt @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  office    Office     @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  employees Employee[]
+
+  @@unique([officeId, name])
+  @@map("department")
+}
+
+model Employee {
+  id           Uuid               @id @onCreate(uuid(7))
+  email        Email              @unique
+  passwordHash String             @map("password_hash")
+  employeeNo   Code               @unique @map("employee_no")
+  firstName    Name               @map("first_name")
+  lastName     Name               @map("last_name")
+  role         Role               @default(EMPLOYEE)
+  status       EmployeeStatus     @default(ACTIVE)
+  hireDate     Date               @map("hire_date")
+  officeId     Uuid               @map("office_id")
+  departmentId Uuid?              @map("department_id")
+  managerId    Uuid?              @map("manager_id")
+  createdAt    temporal.CreatedAt @map("created_at")
+  updatedAt    temporal.UpdatedAt @map("updated_at")
+
+  office     Office      @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  manager    Employee?   @relation("ManagerReports", fields: [managerId], references: [id], onDelete: Restrict)
+  reports    Employee[]  @relation("ManagerReports")
+
+  refreshTokens        RefreshToken[]
+  scheduleAssignments  ScheduleAssignment[]
+  punches              Punch[]              @relation("PunchOwner")
+  adjustedPunches      Punch[]              @relation("PunchAdjuster")
+  attendanceDays       AttendanceDay[]
+  leaveRequests        LeaveRequest[]       @relation("LeaveRequester")
+  decidedLeaveRequests LeaveRequest[]       @relation("LeaveApprover")
+  leaveLedgerEntries   LeaveLedger[]
+  auditEntries         AuditLog[]
+  lockedPeriods        PayPeriod[]          @relation("PeriodLocker")
+
+  @@check(expression: sql`manager_id IS NULL OR manager_id <> id`, name: "employee_manager_not_self")
+  @@check(expression: sql`email = lower(email)`, name: "employee_email_lowercase")
+  @@map("employee")
+}
+
+model RefreshToken {
+  id         Uuid               @id @onCreate(uuid(7))
+  employeeId Uuid               @map("employee_id")
+  tokenHash  String             @unique @map("token_hash")
+  expiresAt  DateTime           @map("expires_at")
+  revokedAt  DateTime?          @map("revoked_at")
+  createdAt  temporal.CreatedAt @map("created_at")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId])
+  @@map("refresh_token")
+}
+
+model ShiftTemplate {
+  id              Uuid               @id @onCreate(uuid(7))
+  name            Name               @unique
+  startTime       Time               @map("start_time")
+  endTime         Time               @map("end_time")
+  crossesMidnight Boolean            @default(false) @map("crosses_midnight")
+  graceMinutes    Int                @default(0) @map("grace_minutes")
+  breakMinutes    Int                @default(0) @map("break_minutes")
+  workingDays     Int[]              @map("working_days")
+  active          Boolean            @default(true)
+  createdAt       temporal.CreatedAt @map("created_at")
+  updatedAt       temporal.UpdatedAt @map("updated_at")
+
+  assignments ScheduleAssignment[]
+
+  @@check(expression: sql`grace_minutes >= 0 AND break_minutes >= 0`, name: "shift_minutes_non_negative")
+  @@check(expression: sql`cardinality(working_days) > 0 AND working_days <@ ARRAY[1,2,3,4,5,6,7]`, name: "shift_working_days_valid")
+  @@check(
+    expression: sql`(crosses_midnight AND end_time < start_time) OR (NOT crosses_midnight AND end_time > start_time)`,
+    name: "shift_times_consistent"
+  )
+  @@map("shift_template")
+}
+
+model ScheduleAssignment {
+  id              Uuid               @id @onCreate(uuid(7))
+  employeeId      Uuid               @map("employee_id")
+  shiftTemplateId Uuid               @map("shift_template_id")
+  effectiveFrom   Date               @map("effective_from")
+  effectiveTo     Date?              @map("effective_to")
+  createdAt       temporal.CreatedAt @map("created_at")
+
+  employee      Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  shiftTemplate ShiftTemplate @relation(fields: [shiftTemplateId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, effectiveFrom])
+  @@index([employeeId], unique: true, where: sql`(effective_to IS NULL)`, name: "schedule_one_open_per_employee")
+  @@check(expression: sql`effective_to IS NULL OR effective_to >= effective_from`, name: "schedule_range_valid")
+  @@map("schedule_assignment")
+}
+
+model Holiday {
+  id        Uuid               @id @onCreate(uuid(7))
+  officeId  Uuid               @map("office_id")
+  date      Date
+  name      Name
+  createdAt temporal.CreatedAt @map("created_at")
+
+  office Office @relation(fields: [officeId], references: [id], onDelete: Restrict)
+
+  @@unique([officeId, date])
+  @@map("holiday")
+}
+
+model Punch {
+  id             Uuid               @id @onCreate(uuid(7))
+  employeeId     Uuid               @map("employee_id")
+  type           PunchType
+  occurredAt     DateTime           @map("occurred_at")
+  workDate       Date               @map("work_date")
+  source         PunchSource        @default(WEB)
+  idempotencyKey Label              @map("idempotency_key")
+  reason         Note?
+  adjustedById   Uuid?              @map("adjusted_by_id")
+  createdAt      temporal.CreatedAt @map("created_at")
+
+  employee   Employee  @relation("PunchOwner", fields: [employeeId], references: [id], onDelete: Restrict)
+  adjustedBy Employee? @relation("PunchAdjuster", fields: [adjustedById], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, idempotencyKey])
+  @@index([employeeId, workDate])
+  @@index([employeeId, occurredAt])
+  @@check(
+    expression: sql`source <> 'adjustment' OR (reason IS NOT NULL AND length(btrim(reason)) > 0 AND adjusted_by_id IS NOT NULL)`,
+    name: "punch_adjustment_requires_reason_and_actor"
+  )
+  @@map("punch")
+}
+
+model AttendanceDay {
+  id            Uuid               @id @onCreate(uuid(7))
+  employeeId    Uuid               @map("employee_id")
+  workDate      Date               @map("work_date")
+  shift         ShiftSnapshot
+  firstIn       DateTime?          @map("first_in")
+  lastOut       DateTime?          @map("last_out")
+  workedMinutes Int                @default(0) @map("worked_minutes")
+  lateMinutes   Int                @default(0) @map("late_minutes")
+  status        DayStatus
+  locked        Boolean            @default(false)
+  createdAt     temporal.CreatedAt @map("created_at")
+  updatedAt     temporal.UpdatedAt @map("updated_at")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, workDate])
+  @@index([workDate])
+  @@index([workDate, status])
+  @@check(expression: sql`worked_minutes >= 0 AND late_minutes >= 0`, name: "day_minutes_non_negative")
+  @@check(expression: sql`first_in IS NULL OR last_out IS NULL OR last_out >= first_in`, name: "day_in_before_out")
+  @@map("attendance_day")
+}
+
+model LeaveType {
+  id              Uuid               @id @onCreate(uuid(7))
+  name            Name               @unique
+  paid            Boolean            @default(true)
+  annualAllowance Int                @default(0) @map("annual_allowance") // full days (half-days are post-MVP)
+  active          Boolean            @default(true)
+  createdAt       temporal.CreatedAt @map("created_at")
+  updatedAt       temporal.UpdatedAt @map("updated_at")
+
+  requests LeaveRequest[]
+  ledger   LeaveLedger[]
+
+  @@check(expression: sql`annual_allowance >= 0`, name: "leave_type_allowance_non_negative")
+  @@map("leave_type")
+}
+
+model LeaveRequest {
+  id           Uuid               @id @onCreate(uuid(7))
+  employeeId   Uuid               @map("employee_id")
+  leaveTypeId  Uuid               @map("leave_type_id")
+  startDate    Date               @map("start_date")
+  endDate      Date               @map("end_date")
+  days         Int
+  reason       Note?
+  status       LeaveStatus        @default(PENDING)
+  approverId   Uuid?              @map("approver_id")
+  decidedAt    DateTime?          @map("decided_at")
+  decisionNote Note?              @map("decision_note")
+  createdAt    temporal.CreatedAt @map("created_at")
+  updatedAt    temporal.UpdatedAt @map("updated_at")
+
+  employee  Employee      @relation("LeaveRequester", fields: [employeeId], references: [id], onDelete: Restrict)
+  approver  Employee?     @relation("LeaveApprover", fields: [approverId], references: [id], onDelete: Restrict)
+  leaveType LeaveType     @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  ledger    LeaveLedger[]
+
+  @@index([employeeId, status])
+  @@index([startDate, endDate])
+  @@index([status])
+  @@check(expression: sql`end_date >= start_date AND days > 0`, name: "leave_request_range_valid")
+  @@check(
+    expression: sql`status NOT IN ('approved', 'rejected') OR (approver_id IS NOT NULL AND decided_at IS NOT NULL)`,
+    name: "leave_request_decision_complete"
+  )
+  @@map("leave_request")
+}
+
+model LeaveLedger {
+  id          Uuid               @id @onCreate(uuid(7))
+  employeeId  Uuid               @map("employee_id")
+  leaveTypeId Uuid               @map("leave_type_id")
+  deltaDays   Int                @map("delta_days")
+  reason      LedgerReason
+  requestId   Uuid?              @map("request_id")
+  grantYear   Int?               @map("grant_year")
+  note        Note?
+  createdAt   temporal.CreatedAt @map("created_at")
+
+  employee  Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveType LeaveType     @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  request   LeaveRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, leaveTypeId])
+  @@index(
+    [employeeId, leaveTypeId, grantYear],
+    unique: true,
+    where: sql`(reason = 'accrual')`,
+    name: "leave_ledger_grant_once"
+  )
+  @@check(expression: sql`delta_days <> 0`, name: "ledger_delta_non_zero")
+  @@check(expression: sql`reason <> 'accrual' OR grant_year IS NOT NULL`, name: "ledger_accrual_has_year")
+  @@check(expression: sql`reason NOT IN ('request', 'reversal') OR request_id IS NOT NULL`, name: "ledger_request_has_link")
+  @@map("leave_ledger")
+}
+
+model PayPeriod {
+  id         Uuid               @id @onCreate(uuid(7))
+  startDate  Date               @unique @map("start_date")
+  endDate    Date               @map("end_date")
+  status     PeriodStatus       @default(OPEN)
+  lockedAt   DateTime?          @map("locked_at")
+  lockedById Uuid?              @map("locked_by_id")
+  exportedAt DateTime?          @map("exported_at")
+  createdAt  temporal.CreatedAt @map("created_at")
+  updatedAt  temporal.UpdatedAt @map("updated_at")
+
+  lockedBy Employee? @relation("PeriodLocker", fields: [lockedById], references: [id], onDelete: Restrict)
+
+  @@check(expression: sql`end_date >= start_date`, name: "period_range_valid")
+  @@check(
+    expression: sql`status = 'open' OR (locked_at IS NOT NULL AND locked_by_id IS NOT NULL)`,
+    name: "period_locked_has_actor"
+  )
+  @@map("pay_period")
+}
+
+model AuditLog {
+  id       Uuid     @id @onCreate(uuid(7))
+  actorId  Uuid?    @map("actor_id")
+  action   Label
+  entity   Label
+  entityId Uuid     @map("entity_id")
+  before   Jsonb?
+  after    Jsonb?
+  at       DateTime @default(now()) @onCreate(now())
+
+  actor Employee? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entity, entityId])
+  @@index([actorId, at])
+  @@index([at])
+  @@map("audit_log")
+}
