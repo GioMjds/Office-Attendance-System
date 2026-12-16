@@ -6,6 +6,7 @@ import {
   DiskHealthIndicator,
 } from '@nestjs/terminus';
 import { Public } from '../common/decorators/public.decorator.js';
+import { DatabaseHealthIndicator } from './database.health-indicator.js';
 
 @Public()
 @SkipThrottle()
@@ -14,6 +15,7 @@ export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly disk: DiskHealthIndicator,
+    private readonly database: DatabaseHealthIndicator,
   ) {}
 
   @Get('live')
@@ -30,6 +32,7 @@ export class HealthController {
         this.disk
           .checkStorage('storage', { path: '/', thresholdPercent: 0.9 })
           .degradedOnFailure(),
+      () => this.database.pingCheck('database'),
     ]);
   }
 }

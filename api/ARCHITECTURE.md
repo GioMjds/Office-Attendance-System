@@ -135,13 +135,19 @@ flowchart LR
 
 ## Known disconnects (verify before cross-module edits)
 
-- `User.role` / `User.isActive` (used in auth + `RolesGuard`) are not defined
-  in `contract.prisma` (its `User` has `Int` id, no role/isActive either) —
-  schema/code drift; fix the contract + `contract:emit`, never patch generated files.
-- `prisma.config.ts` points its contract path at `./src/prisma/contract.prisma`,
-  but the contract lives in `prisma/contract.prisma` — check before emitting.
-- `NotificationsModule`, `integrations/*`, `shared/`: present as folders, zero behavior — future work, not current flow.
-- `PORT` default is 4000 in code vs 3000 in root `AGENTS.md`.
+- Resolved in M1: `Employee` in `contract.prisma` carries `role` + `status`
+  (`active`/`inactive`) with UUID ids, and `prisma.config.ts` points at
+  `./prisma/contract.prisma` correctly. (Older notes about a `User` model
+  and `RolesGuard` described a previous scaffold — the code has neither.)
+- `JwtAuthGuard` is intentionally not registered until the M2 JWT strategy
+  lands in the same change; `PermissionsGuard` is already global and fails
+  closed on routes without `@RequirePermission()`.
+- `AllExceptionsFilter` is the global `APP_FILTER` (standard error body);
+  `HealthModule` is imported in `AppModule` and `/health/ready` DB-pings
+  via `DatabaseHealthIndicator`.
+- Feature modules other than `access` are still empty stubs — future work
+  per milestone, not current flow. `PORT` defaults to 4000 (schema +
+  `ConfigService` in `main.ts`).
 
 ## Reference
 

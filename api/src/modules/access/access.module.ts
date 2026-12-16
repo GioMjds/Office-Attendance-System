@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
-import { AccessService } from './access.service.js';
-import { AccessController } from './access.controller.js';
+import { ScopeService } from './scope.service.js';
 
+/**
+ * Foundation module: exports `ScopeService` (permission map and decorators
+ * live in `common/`). No HTTP surface of its own. Feature modules import
+ * this module to inject the exported `ScopeService`.
+ */
 @Module({
-  controllers: [AccessController],
-  providers: [AccessService],
+  providers: [ScopeService],
+  exports: [ScopeService],
 })
 export class AccessModule {}

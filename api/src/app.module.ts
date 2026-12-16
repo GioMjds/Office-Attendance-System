@@ -3,12 +3,14 @@ import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { IdempotencyModule } from '@nestjs/idempotency';
-import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { PermissionsGuard } from './common/guards/permissions.guard.js';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
 import { validateEnv } from './config/env.schema.js';
 import { PrismaModule } from './database/prisma.module.js';
-import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
+import { HealthModule } from './health/health.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AccessModule } from './modules/access/access.module.js';
 import { EmployeesModule } from './modules/employees/employees.module.js';
@@ -35,6 +37,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
     ScheduleModule.forRoot(),
     IdempotencyModule.forRoot({ allowInMemoryStorage: true }),
     PrismaModule,
+    HealthModule,
     AuthModule,
     AccessModule,
     EmployeesModule,
@@ -48,7 +51,12 @@ import { AuditModule } from './modules/audit/audit.module.js';
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // JwtAuthGuard is intentionally NOT registered until M2 lands the
+    // Passport JWT strategy in the same change — registering it now would
+    // fail every non-public route. PermissionsGuard already fails closed
+    // on any route that lacks @RequirePermission().
+    { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })
 export class AppModule implements NestModule {

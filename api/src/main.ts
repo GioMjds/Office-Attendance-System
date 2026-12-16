@@ -13,6 +13,7 @@ import {
   StandardSchemaValidationPipe,
   VersioningType,
 } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 
 function parseTrustProxy(value: string | undefined): NodeTrustProxy {
@@ -23,9 +24,12 @@ function parseTrustProxy(value: string | undefined): NodeTrustProxy {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter({
-    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
-  }));
+  const app = await NestFactory.create<NestNodeApplication>(
+    AppModule,
+    new NodeAdapter({
+      trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+    }),
+  );
 
   const config = app.get(ConfigService);
 
@@ -35,7 +39,7 @@ async function bootstrap() {
     exclude: [
       { path: 'health/live', method: RequestMethod.GET },
       { path: 'health/ready', method: RequestMethod.GET },
-    ]
+    ],
   });
 
   app.enableVersioning({
@@ -47,13 +51,24 @@ async function bootstrap() {
     origin: config.get<string>('CORS_ORIGIN'),
     credentials: true,
     methods: ['GET', 'POST', 'QUERY', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   });
 
   app.use(helmet());
   app.use(cookieParser());
 
-  const port = process.env.PORT ?? 5000;
+  const swaggerDocument = {
+    ...new DocumentBuilder()
+      .setTitle('OAS API')
+      .setDescription('Office Attendance System API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build(),
+    paths: {},
+  };
+  SwaggerModule.setup('docs', app, swaggerDocument);
+
+  const port = config.get<number>('PORT', 4000);
   await app.listen(port);
 
   const logger = new Logger('Bootstrap');

@@ -20,10 +20,13 @@ Scope: `api/src/common/decorators/` - reusable custom decorators.
   trimmed first `user-agent` header value, or `undefined`. Used in
   `inquiries.controller.ts`.
 
-`@CurrentUser()` (`current-user.decorator.ts`) returns the JWT strategy's
-`req.user` (`{username, role:'owner'}`), typed locally because `common/`
-must not import from `modules/`. There is no `@Roles()` - single owner, no
-roles.
+`@CurrentActor()` (`current-actor.decorator.ts`) returns the JWT strategy's
+`req.user` as `AuthenticatedActor` (`{ employeeId, role }` from
+`../types/permissions.ts`) and throws 401 when no actor is present. Team
+membership is never on the actor — `ScopeService` (in `modules/access/`)
+decides whose data. `@RequirePermission()` (`require-permission.decorator.ts`)
+is the metadata decorator `PermissionsGuard` reads; every non-public route
+must declare it (the guard fails closed otherwise, `@Public()` excepted).
 
 ## Use
 

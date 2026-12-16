@@ -1,10 +1,10 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
+  HttpStatus,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
+import { DomainException } from '../errors/domain.exception.js';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import {
@@ -35,24 +35,30 @@ export class PermissionsGuard implements CanActivate {
       targets,
     );
     if (!required || required.length === 0) {
-      throw new ForbiddenException({
-        code: 'PERMISSION_NOT_DECLARED',
-        message: 'This endpoint does not declare a required permission.',
-      });
+      throw new DomainException(
+        'PERMISSION_NOT_DECLARED',
+        'This endpoint does not declare a required permission.',
+        HttpStatus.FORBIDDEN,
+      );
     }
 
     const actor = context
       .switchToHttp()
       .getRequest<{ user?: AuthenticatedActor }>().user;
     if (!actor) {
-      throw new UnauthorizedException();
+      throw new DomainException(
+        'UNAUTHORIZED',
+        'Authentication required.',
+        HttpStatus.UNAUTHORIZED,
+      );
     }
 
     if (!hasAllPermissions(actor.role, required)) {
-      throw new ForbiddenException({
-        code: 'PERMISSION_DENIED',
-        message: 'You do not have permission to perform this action.',
-      });
+      throw new DomainException(
+        'PERMISSION_DENIED',
+        'You do not have permission to perform this action.',
+        HttpStatus.FORBIDDEN,
+      );
     }
 
     return true;
