@@ -26,6 +26,9 @@ export const notFound = (code: string, msg: string) =>
 export const unprocessable = (code: string, msg: string) =>
   new DomainException(code, msg, HttpStatus.UNPROCESSABLE_ENTITY);
 
+export const conflict = (code: string, msg: string) =>
+  new DomainException(code, msg, HttpStatus.CONFLICT);
+
 export function conflictOr(
   err: unknown,
   code: string,
