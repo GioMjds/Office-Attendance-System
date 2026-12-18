@@ -13,10 +13,12 @@
 
 ## Current status (updated 2026-12-18)
 
-- **Done: M0, M1, M2.** M2 shipped as `feat(m2): added auth, employees management, and audit skeleton`, followed by `test(m2): added tests and seed, moved departments to its own module`.
+- **Done: M0, M1, M2, M3.** M2 shipped as `feat(m2): added auth, employees management, and audit skeleton`, followed by `test(m2): added tests and seed, moved departments to its own module`.
 - **Implemented and verified:** Argon2 login with rotating refresh tokens (reuse revokes the token family), JWT strategy that reloads the employee and rejects deactivated accounts immediately, HR CRUD for employees/offices/departments (departments in their own module; offices still served by `EmployeesModule` — same move pending), manager-cycle validation, deactivate-instead-of-delete, scoped reads (self/team/all, out-of-scope reads return 404), audit rows for employee create/role/manager/status changes (written in the same transaction), seed script (`bun run seed`: Head Office + Administration/Operations + HR admin), and CI running lint/unit/e2e/build against Postgres.
 - **Test evidence at M2 close:** 56 unit tests + 28 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`).
-- **Next to implement: M3 — Schedules and attendance** (section 6). The modules `schedules`, `attendance`, `leave`, and `periods` are still empty stubs, and the audit read endpoint does not exist yet (it lands in M5). The contract already contains the M3 entities (`ShiftTemplate`, `ScheduleAssignment`, `Holiday`, `Punch`, `AttendanceDay`), so M3 is behavior-only unless the calculator work proves a schema gap.
+- **M3 implemented and verified:** schedules module (shift templates, assignments with per-employee lock + full no-overlap rule, holidays, attendance read API), attendance module (pure calculator + shift window, punch service with in-transaction recompute and idempotent replay, open-session rules, HR adjustments audited in-tx, nightly reconciliation cron, scoped reads, locked-period seam), fake clock in the e2e harness, and the extended seed (default day shift + demo employee + assignments, all idempotent). Shared error factories and edge schemas now live once in `common/errors` and `common/schemas`.
+- **Test evidence at M3 close:** 79 unit tests + 45 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`).
+- **Next to implement: M4 — Leave** (section 7). `leave` and `periods` are still empty stubs; the audit read endpoint lands in M5.
 
 ## 2. Timeline at a glance
 
@@ -25,7 +27,7 @@
 | **M0** ✅ | Project setup and tooling                    | Wed Dec 16 – Fri Dec 18 | 5          |
 | **M1** ✅ | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
 | **M2** ✅ | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
-| **M3** ⏭  | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
+| **M3** ✅ | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
 | **M4**    | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
 | **M5**    | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
 | **M6**    | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
@@ -145,7 +147,7 @@ Steps:
 
 ---
 
-## 6. M3 — Schedules and attendance (Jan 7 – Jan 14) ⏭ **Next up**
+## 6. M3 — Schedules and attendance (Jan 7 – Jan 14)
 
 **Goal:** the heart of the system: clock in/out with correct derived daily records.
 
