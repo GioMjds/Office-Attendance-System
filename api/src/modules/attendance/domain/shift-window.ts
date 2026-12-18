@@ -38,7 +38,9 @@ export function shiftWindow(
 }
 
 function wallClock(date: string, time: string, zone: string, field: string): DateTime {
-  const dt = DateTime.fromISO(`${date}T${time}:00`, { zone });
+  // The DB stores `time` as HH:mm:ss; API input is HH:mm. Accept both.
+  const isoTime = time.length === 5 ? `${time}:00` : time;
+  const dt = DateTime.fromISO(`${date}T${isoTime}`, { zone });
   if (!dt.isValid)
     throw new RangeError(
       `Invalid shift ${field} "${time}" or timezone "${zone}" for date ${date}: ${dt.invalidReason ?? 'invalid datetime'}.`,

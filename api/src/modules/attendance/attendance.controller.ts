@@ -73,7 +73,7 @@ export class AttendanceController {
     return this.attendance.listDays(actor, query);
   }
 
-  @Get('days/:employeeId:/:workDate')
+  @Get('days/:employeeId/:workDate')
   @RequirePermission('attendance:read')
   @HttpCode(HttpStatus.OK)
   getDay(

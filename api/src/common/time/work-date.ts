@@ -11,7 +11,8 @@ export interface WorkDateShift {
 }
 
 function parseTimeToMinutes(value: string, field: string): number {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  // Accept the DB's `time` representation (HH:mm:ss) as well as HH:mm.
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(value);
   if (!match) {
     throw new RangeError(
       `Invalid shift ${field} "${value}": expected HH:mm in 24-hour format.`,

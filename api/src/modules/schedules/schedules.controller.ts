@@ -47,7 +47,7 @@ export class SchedulesController {
     return this.schedules.listShiftTemplates(query);
   }
 
-  @Get('shift-templates:/id')
+  @Get('shift-templates/:id')
   @RequirePermission('schedules:manage')
   @HttpCode(HttpStatus.OK)
   getShiftTemplate(@Param('id', { schema: uuidSchema }) id: string) {
@@ -63,7 +63,7 @@ export class SchedulesController {
     return this.schedules.createShiftTemplate(body);
   }
 
-  @Patch('shift-templates:/id')
+  @Patch('shift-templates/:id')
   @RequirePermission('schedules:manage')
   @HttpCode(HttpStatus.OK)
   updateShiftTemplate(
@@ -126,7 +126,7 @@ export class SchedulesController {
     return this.schedules.createHoliday(body);
   }
 
-  @Patch('holidays:/id')
+  @Patch('holidays/:id')
   @RequirePermission('schedules:manage')
   @HttpCode(HttpStatus.OK)
   updateHoliday(

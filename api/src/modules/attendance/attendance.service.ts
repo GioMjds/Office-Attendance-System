@@ -13,7 +13,7 @@ import {
   type PaginatedResult,
 } from '../../common/pagination/pagination.js';
 import type { AuthenticatedActor } from '../../common/types/permissions.js';
-import { ScopeService, type Scope } from '../access/scope.service.js';
+import { ScopeService } from '../access/scope.service.js';
 import type { DbTransaction } from '../audit/audit.service.js';
 import {
   buildShiftSnapshot,
@@ -187,9 +187,9 @@ export class AttendanceService {
     const visible = await this.visibleEmployeeIds(actor);
     if (query.employeeId) {
       if (visible === null || visible.includes(query.employeeId))
-        rows = await this.prisma.db.orm.public.AttendanceDay.orderBy((d) =>
-          d.workDate.desc(),
-        ).all();
+        rows = await this.prisma.db.orm.public.AttendanceDay.where({
+          employeeId: query.employeeId,
+        }).all();
     } else if (visible === null) {
       rows = await this.prisma.db.orm.public.AttendanceDay.orderBy((d) =>
         d.workDate.desc(),
@@ -264,9 +264,9 @@ export class AttendanceService {
 
   private async visibleEmployeeIds(
     actor: AuthenticatedActor,
-  ): Promise<string[]> {
+  ): Promise<string[] | null> {
     const scope = this.scopes.forActor(actor);
-    if (scope.kind === 'all') return [];
+    if (scope.kind === 'all') return null;
     if (scope.kind === 'self') return [scope.actorId];
     const reports = await this.prisma.db.orm.public.Employee.where({
       managerId: scope.actorId,

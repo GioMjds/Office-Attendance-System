@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Test } from '@nestjs/testing';
 import {
   RequestMethod,
@@ -8,6 +9,7 @@ import { NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import request from 'supertest';
 import argon2 from 'argon2';
 import { assertTestDatabaseUrl, resetTestDatabase } from './test-database.js';
+import { ClockService } from '../../src/common/time/clock.service.js';
 
 // ⚠️ NO static value imports from src/ in this file: anything reaching
 // prisma/db.ts would capture DATABASE_URL at import time (the dev URL),
@@ -23,7 +25,24 @@ const ARGON_OPTIONS = {
   parallelism: 1,
 } as const;
 
-export async function createTestApp(): Promise<NestNodeApplication> {
+export interface FakeClock {
+  now(): Date;
+  set(iso: string): void;
+}
+
+export function createFakeClock(initialIso: string): FakeClock {
+  let current = new Date(initialIso);
+  return {
+    now: () => new Date(current.getTime()),
+    set: (iso: string) => {
+      current = new Date(iso);
+    },
+  };
+}
+
+export async function createTestApp(
+  clock?: FakeClock,
+): Promise<NestNodeApplication> {
   const testUrl =
     process.env['TEST_DATABASE_URL'] ??
     'postgresql://oas:oas@localhost:5433/oas_test';
@@ -36,9 +55,9 @@ export async function createTestApp(): Promise<NestNodeApplication> {
   await resetTestDatabase(testUrl);
 
   const { AppModule } = await import('../../src/app.module.js');
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (clock) builder.overrideProvider(ClockService).useValue(clock);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestNodeApplication>(
     new NodeAdapter(),
   );
