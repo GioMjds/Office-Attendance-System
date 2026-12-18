@@ -22,6 +22,9 @@ import { PeriodsModule } from './modules/periods/periods.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { OfficesModule } from './modules/offices/offices.module.js';
 import { DepartmentsModule } from './modules/departments/departments.module.js';
+import { CorrectionsModule } from './modules/corrections/corrections.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { OvertimeModule } from './modules/overtime/overtime.module.js';
 
 @Module({
   imports: [
@@ -51,6 +54,9 @@ import { DepartmentsModule } from './modules/departments/departments.module.js';
     AuditModule,
     OfficesModule,
     DepartmentsModule,
+    CorrectionsModule,
+    NotificationsModule,
+    OvertimeModule,
 
     // Feature modules below
   ],
