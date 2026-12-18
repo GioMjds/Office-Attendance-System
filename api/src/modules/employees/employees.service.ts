@@ -15,15 +15,11 @@ import { ScopeService, type Scope } from '../access/scope.service.js';
 import { AuditService, type DbTransaction } from '../audit/audit.service.js';
 import { createsManagerCycle } from './domain/manager-cycle.js';
 import {
-  departmentResponseSchema,
   employeeResponseSchema,
   officeResponseSchema,
-  type CreateDepartmentInput,
   type CreateEmployeeInput,
   type CreateOfficeInput,
-  type ListDepartmentsQuery,
   type ListEmployeesQuery,
-  type UpdateDepartmentInput,
   type UpdateEmployeeInput,
   type UpdateOfficeInput,
 } from './employees.schema.js';
@@ -117,74 +113,6 @@ export class EmployeesService {
     const office = await this.prisma.db.orm.public.Office.first({ id });
     if (!office) throw notFound('OFFICE_NOT_FOUND', 'Office not found.');
     return office;
-  }
-
-  async listDepartments(
-    query: ListDepartmentsQuery,
-  ): Promise<PaginatedResult<unknown>> {
-    const page = resolvePagination(query);
-    let q = this.prisma.db.orm.public.Department;
-    if (query.officeId) q = q.where({ officeId: query.officeId });
-    const total = await q.aggregate((a) => ({ n: a.count() }));
-    const rows = await q
-      .orderBy((d) => d.name.asc())
-      .limit(page.limit)
-      .offset(page.offset)
-      .all();
-    return paginatedResult(rows.map(mapDepartment), total.n, page);
-  }
-
-  async getDepartment(id: string) {
-    return mapDepartment(await this.departmentOrThrow(id));
-  }
-
-  async createDepartment(input: CreateDepartmentInput) {
-    await this.officeOrThrow(input.officeId);
-    try {
-      return mapDepartment(
-        await this.prisma.db.orm.public.Department.create({
-          name: input.name,
-          officeId: input.officeId,
-        }),
-      );
-    } catch (err) {
-      throw conflictOr(
-        err,
-        'DEPARTMENT_NAME_TAKEN',
-        'A department with this name already exists in this office.',
-      );
-    }
-  }
-
-  async updateDepartment(id: string, input: UpdateDepartmentInput) {
-    await this.departmentOrThrow(id);
-    if (input.officeId) await this.officeOrThrow(input.officeId);
-    const patch: { name?: string; officeId?: string } = {};
-    if (input.name !== undefined) patch.name = input.name;
-    if (input.officeId !== undefined) patch.officeId = input.officeId;
-    const updated = await this.prisma.db.orm.public.Department.where({
-      id,
-    }).update(patch);
-
-    try {
-      return mapDepartment(
-        required(updated, () =>
-          notFound('DEPARTMENT_NOT_FOUND', 'Department not found.'),
-        ),
-      );
-    } catch (err) {
-      throw conflictOr(
-        err,
-        'DEPARTMENT_NAME_TAKEN',
-        'A department with this name already exists in this office.',
-      );
-    }
-  }
-
-  private async departmentOrThrow(id: string) {
-    const dept = await this.prisma.db.orm.public.Department.first({ id });
-    if (!dept) throw notFound('DEPARTMENT_NOT_FOUND', 'Department not found.');
-    return dept;
   }
 
   async listEmployees(
@@ -455,10 +383,15 @@ export class EmployeesService {
   ): Promise<string[]> {
     const ancestors: string[] = [];
     let current: string | null = startId;
-    const row = await tx.orm.public.Employee.first({ id: current });
     while (current && ancestors.length <= 100) {
       ancestors.push(current);
-      current = row?.managerId ?? null;
+      const managerId: string | null =
+        (
+          await tx.orm.public.Employee.where({ id: current })
+            .select('managerId')
+            .first()
+        )?.managerId ?? null;
+      current = managerId;
     }
     return ancestors;
   }
@@ -503,20 +436,6 @@ function mapOffice(row: {
   updatedAt: Date;
 }) {
   return officeResponseSchema.parse({
-    ...row,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  });
-}
-
-function mapDepartment(row: {
-  id: string;
-  name: string;
-  officeId: string;
-  createdAt: Date;
-  updatedAt: Date;
-}) {
-  return departmentResponseSchema.parse({
     ...row,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

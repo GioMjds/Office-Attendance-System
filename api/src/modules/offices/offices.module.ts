@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { OfficesService } from './offices.service.js';
-import { OfficesController } from './offices.controller.js';
 
+// The offices routes live in OfficesController, registered by EmployeesModule
+// (it owns EmployeesService, which implements the office operations). This
+// module only provides OfficesService for future office-scoped features.
 @Module({
-  controllers: [OfficesController],
   providers: [OfficesService],
 })
 export class OfficesModule {}

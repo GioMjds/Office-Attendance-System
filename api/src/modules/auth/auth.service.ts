@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -76,43 +76,55 @@ export class AuthService {
   }
 
   async refresh(input: RefreshInput): Promise<TokenPair> {
-    const payload = await this.verifyRefresh(input.refreshToken);
     const tokenHash = hashToken(input.refreshToken);
 
-    return this.prisma.db.transaction(async (tx) => {
-      const row = await tx.orm.public.RefreshToken.where({ tokenHash })
-        .forUpdate()
-        .first();
-      if (!row) throw invalidRefresh();
-      if (row.revokedAt) {
-        await tx.orm.public.RefreshToken.where({ id: row.employeeId })
+    let reuseEmployeeId: string | null = null;
+    try {
+      return await this.prisma.db.transaction(async (tx) => {
+        const row = await tx.orm.public.RefreshToken.where({ tokenHash })
+          .forUpdate()
+          .first();
+        if (!row) throw invalidRefresh();
+        if (row.revokedAt) {
+          reuseEmployeeId = row.employeeId;
+          await tx.orm.public.RefreshToken.where({ employeeId: row.employeeId })
+            .where((t) => t.revokedAt.isNull())
+            .updateAll({ revokedAt: this.clock.now() });
+          throw new DomainException(
+            'REFRESH_TOKEN_REUSED',
+            'Refresh token reused detected. Please sign in again.',
+            HttpStatus.UNAUTHORIZED,
+          );
+        }
+        if (row.expiresAt.getTime() <= this.clock.now().getTime())
+          throw invalidRefresh('Refresh token expired.');
+        const employee = await tx.orm.public.Employee.where({
+          id: row.employeeId,
+        })
+          .forUpdate()
+          .first();
+        if (!employee) throw invalidRefresh();
+        if (employee.status !== 'active')
+          throw new DomainException(
+            'ACCOUNT_DEACTIVATED',
+            'This account has been deactivated.',
+            HttpStatus.UNAUTHORIZED,
+          );
+        await tx.orm.public.RefreshToken.where({ id: row.id }).update({
+          revokedAt: this.clock.now(),
+        });
+        return this.issuePair(tx, employee);
+      });
+    } catch (err) {
+      if (reuseEmployeeId) {
+        await this.prisma.db.orm.public.RefreshToken.where({
+          employeeId: reuseEmployeeId,
+        })
           .where((t) => t.revokedAt.isNull())
           .updateAll({ revokedAt: this.clock.now() });
-        throw new DomainException(
-          'REFRESH_TOKEN_REUSED',
-          'Refresh token reused detected. Please sign in again.',
-          HttpStatus.UNAUTHORIZED,
-        );
       }
-      if (row.expiresAt.getTime() <= this.clock.now().getTime())
-        throw invalidRefresh('Refresh token expired.');
-      const employee = await tx.orm.public.Employee.where({
-        id: row.employeeId,
-      })
-        .forUpdate()
-        .first();
-      if (!employee) throw invalidRefresh();
-      if (employee.status !== 'active')
-        throw new DomainException(
-          'ACCOUNT_DEACTIVATED',
-          'This account has been deactivated.',
-          HttpStatus.UNAUTHORIZED,
-        );
-      await tx.orm.public.RefreshToken.where({ id: row.id }).update({
-        revokedAt: this.clock.now(),
-      });
-      return this.issuePair(tx, employee);
-    });
+      throw err;
+    }
   }
 
   async logout(input: RefreshInput): Promise<{ ok: true }> {
@@ -160,7 +172,7 @@ export class AuthService {
       { expiresIn: accessTtl },
     );
     const refreshToken = await this.jwt.signAsync(
-      { sub: employee.id, type: 'refresh' },
+      { sub: employee.id, type: 'refresh', jti: randomUUID() },
       {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
         expiresIn: refreshTtl,

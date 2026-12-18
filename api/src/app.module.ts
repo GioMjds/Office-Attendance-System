@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { IdempotencyModule } from '@nestjs/idempotency';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from './common/guards/permissions.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
@@ -55,10 +56,10 @@ import { DepartmentsModule } from './modules/departments/departments.module.js';
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    // JwtAuthGuard is intentionally NOT registered until M2 lands the
-    // Passport JWT strategy in the same change — registering it now would
-    // fail every non-public route. PermissionsGuard already fails closed
-    // on any route that lacks @RequirePermission().
+    // JwtAuthGuard runs before PermissionsGuard: the JWT strategy populates
+    // request.user, which PermissionsGuard then authorizes. @Public()
+    // routes (login/refresh/logout, health) bypass it.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

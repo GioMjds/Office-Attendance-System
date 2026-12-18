@@ -1,7 +1,62 @@
-import { Controller } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 import { DepartmentsService } from './departments.service.js';
+import {
+  createDepartmentSchema,
+  listDepartmentsQuerySchema,
+  updateDepartmentSchema,
+  uuidSchema,
+  type CreateDepartmentInput,
+  type ListDepartmentsQuery,
+  type UpdateDepartmentInput,
+} from './departments.schema.js';
 
 @Controller('departments')
 export class DepartmentsController {
-  constructor(private readonly departmentsService: DepartmentsService) {}
+  constructor(private readonly departments: DepartmentsService) {}
+
+  @Get()
+  @RequirePermission('employees:read')
+  @HttpCode(HttpStatus.OK)
+  listDepartments(
+    @Query({ schema: listDepartmentsQuerySchema }) query: ListDepartmentsQuery,
+  ) {
+    return this.departments.listDepartments(query);
+  }
+
+  @Get(':id')
+  @RequirePermission('employees:read')
+  @HttpCode(HttpStatus.OK)
+  getDepartment(@Param('id', { schema: uuidSchema }) id: string) {
+    return this.departments.getDepartment(id);
+  }
+
+  @Post()
+  @RequirePermission('employees:manage')
+  @HttpCode(HttpStatus.CREATED)
+  createDepartment(
+    @Body({ schema: createDepartmentSchema }) body: CreateDepartmentInput,
+  ) {
+    return this.departments.createDepartment(body);
+  }
+
+  @Patch(':id')
+  @RequirePermission('employees:manage')
+  @HttpCode(HttpStatus.OK)
+  updateDepartment(
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Body({ schema: updateDepartmentSchema }) body: UpdateDepartmentInput,
+  ) { 
+    return this.departments.updateDepartment(id, body);
+  }
 }

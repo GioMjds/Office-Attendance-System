@@ -27,11 +27,22 @@ jobs:
     env:
       DATABASE_URL: postgresql://oas:oas@localhost:5432/oas
       TEST_DATABASE_URL: postgresql://oas:oas@localhost:5432/oas_test
+      # CI-only dummy secrets (satisfy env.schema min-32); never used elsewhere.
+      JWT_ACCESS_SECRET: ci-test-access-secret-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-0123456789abcde
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      # The service container only auto-creates POSTGRES_DB (`oas`); the e2e
+      # suite needs `oas_test` to exist before the schema can be initialized.
+      - name: Create test database
+        run: bun test/helpers/create-test-database.ts
+      - name: Init database schemas
+        run: |
+          bunx prisma db init --db "$DATABASE_URL"
+          bunx prisma db init --db "$TEST_DATABASE_URL"
       - name: Lint
         run: bun run lint
       - name: Unit tests

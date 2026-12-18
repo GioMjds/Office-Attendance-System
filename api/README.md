@@ -14,6 +14,8 @@ cp .env.example .env        # then fill in real secrets
 bun install
 docker compose up -d        # Postgres 16 on 5432 (dev) and 5433 (test)
 bun run db:init             # create/apply the contract schema
+bunx prisma db init --db "postgresql://oas:oas@localhost:5433/oas_test"  # test DB schema (e2e)
+bun run seed                # optional: HR admin hr@oas.local / ChangeMe123!
 bun run start:dev           # API on PORT (default 4000)
 ```
 
@@ -32,6 +34,7 @@ Health: `GET /health/live`, `GET /health/ready` (includes a DB ping).
 | `bun run test:e2e` | E2E tests (Vitest + Supertest) |
 | `bun run contract:emit` | Regenerate `prisma/contract.json` / `.d.ts` after editing the contract |
 | `bun run db:init` | Create/apply schema in the database |
+| `bun run seed` | Seed dev DB: Head Office, 2 departments, HR admin (`hr@oas.local` / `ChangeMe123!`, override with `SEED_ADMIN_*`) |
 | `bun run migration:status` | Show migration status |
 
 ## Layout

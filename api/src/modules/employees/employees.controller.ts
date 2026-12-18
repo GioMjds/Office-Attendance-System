@@ -59,7 +59,7 @@ export class EmployeesController {
 
   @Patch(':id')
   @RequirePermission('employees:manage')
-  @HttpCode(HttpStatus.PARTIAL_CONTENT)
+  @HttpCode(HttpStatus.OK)
   updateEmployee(
     @CurrentActor() actor: AuthenticatedActor,
     @Param('id', { schema: uuidSchema }) id: string,
@@ -70,7 +70,7 @@ export class EmployeesController {
 
   @Post(':id/deactivate')
   @RequirePermission('employees:manage')
-  @HttpCode(HttpStatus.FORBIDDEN)
+  @HttpCode(HttpStatus.OK)
   deactivateEmployee(
     @CurrentActor() actor: AuthenticatedActor,
     @Param('id', { schema: uuidSchema }) id: string,
