@@ -19,6 +19,8 @@ import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { LeaveModule } from './modules/leave/leave.module.js';
 import { PeriodsModule } from './modules/periods/periods.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { OfficesModule } from './modules/offices/offices.module.js';
+import { DepartmentsModule } from './modules/departments/departments.module.js';
 
 @Module({
   imports: [
@@ -46,6 +48,8 @@ import { AuditModule } from './modules/audit/audit.module.js';
     LeaveModule,
     PeriodsModule,
     AuditModule,
+    OfficesModule,
+    DepartmentsModule,
 
     // Feature modules below
   ],

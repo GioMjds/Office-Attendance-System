@@ -11,19 +11,19 @@ interface HttpResponseLike {
   json: (body: unknown) => unknown;
 }
 
-const DEFAULT_CODE_BY_STATUS = {
-  400: 'BAD_REQUEST',
-  401: 'UNAUTHORIZED',
-  403: 'FORBIDDEN',
-  404: 'NOT_FOUND',
-  409: 'CONFLICT',
-  422: 'UNPROCESSABLE_ENTITY',
-  429: 'TOO_MANY_REQUESTS',
-} satisfies Readonly<Record<number, string>>;
+const DEFAULT_CODE_BY_STATUS = new Map([
+  [400, 'BAD_REQUEST'],
+  [401, 'UNAUTHORIZED'],
+  [403, 'FORBIDDEN'],
+  [404, 'NOT_FOUND'],
+  [409, 'CONFLICT'],
+  [422, 'UNPROCESSABLE_ENTITY'],
+  [429, 'TOO_MANY_REQUESTS'],
+]) satisfies ReadonlyMap<number, string>;
 
 function defaultCodeForStatus(status: number): string {
   return (
-    DEFAULT_CODE_BY_STATUS[status] ??
+    DEFAULT_CODE_BY_STATUS.get(status) ??
     (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR')
   );
 }

@@ -1,7 +1,90 @@
-import { Controller } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
+import type { AuthenticatedActor } from '../../common/types/permissions.js';
 import { EmployeesService } from './employees.service.js';
+import {
+  createEmployeeSchema,
+  listEmployeesQuerySchema,
+  updateEmployeeSchema,
+  uuidSchema,
+  type CreateEmployeeInput,
+  type ListEmployeesQuery,
+  type UpdateEmployeeInput,
+} from './employees.schema.js';
 
 @Controller('employees')
 export class EmployeesController {
-  constructor(private readonly employeesService: EmployeesService) {}
+  constructor(private readonly employees: EmployeesService) {}
+
+  @Get()
+  @RequirePermission('employees:read')
+  @HttpCode(HttpStatus.OK)
+  listEmployees(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Query({ schema: listEmployeesQuerySchema }) query: ListEmployeesQuery,
+  ) {
+    return this.employees.listEmployees(actor, query);
+  }
+
+  @Get(':id')
+  @RequirePermission('employees:read')
+  @HttpCode(HttpStatus.OK)
+  getEmployee(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Param('id', { schema: uuidSchema }) id: string,
+  ) {
+    return this.employees.getEmployee(actor, id);
+  }
+
+  @Post()
+  @RequirePermission('employees:manage')
+  @HttpCode(HttpStatus.CREATED)
+  createEmployee(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Body({ schema: createEmployeeSchema }) body: CreateEmployeeInput,
+  ) {
+    return this.employees.createEmployee(actor, body);
+  }
+
+  @Patch(':id')
+  @RequirePermission('employees:manage')
+  @HttpCode(HttpStatus.PARTIAL_CONTENT)
+  updateEmployee(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Body({ schema: updateEmployeeSchema }) body: UpdateEmployeeInput,
+  ) {
+    return this.employees.updateEmployee(actor, id, body);
+  }
+
+  @Post(':id/deactivate')
+  @RequirePermission('employees:manage')
+  @HttpCode(HttpStatus.FORBIDDEN)
+  deactivateEmployee(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Param('id', { schema: uuidSchema }) id: string,
+  ) {
+    return this.employees.deactivateEmployee(actor, id);
+  }
+
+  @Post(':id/reactivate')
+  @RequirePermission('employees:manage')
+  @HttpCode(HttpStatus.OK)
+  reactivateEmployee(
+    @CurrentActor() actor: AuthenticatedActor,
+    @Param('id', { schema: uuidSchema }) id: string,
+  ) {
+    return this.employees.reactivateEmployee(actor, id);
+  }
 }
