@@ -12,11 +12,11 @@ import {
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 import { paginationQuerySchema } from '../../common/pagination/pagination.schema.js';
 import type { PaginationQuery } from '../../common/pagination/pagination.schema.js';
+import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import {
   createOfficeSchema,
   updateOfficeSchema,
-  uuidSchema,
   type CreateOfficeInput,
   type UpdateOfficeInput,
 } from '../employees/employees.schema.js';

@@ -11,14 +11,21 @@
 - Work is test-first for domain code and test-alongside for everything else.
 - **Stack deviation (accepted in M1, see `docs/adr/ADR-002-prisma-postgres.md`):** Prisma 8 contract-first + PostgreSQL replaces TypeORM; Bun + `@nestjs/platform-node` replaces npm/Express; Vitest replaces Jest; Zod `StandardSchemaValidationPipe` replaces class-validator `ValidationPipe`. Milestone steps below read against these equivalents (e.g. "migration" = edit contract + `contract:emit` + `db:init`).
 
+## Current status (updated 2026-12-18)
+
+- **Done: M0, M1, M2.** M2 shipped as `feat(m2): added auth, employees management, and audit skeleton`, followed by `test(m2): added tests and seed, moved departments to its own module`.
+- **Implemented and verified:** Argon2 login with rotating refresh tokens (reuse revokes the token family), JWT strategy that reloads the employee and rejects deactivated accounts immediately, HR CRUD for employees/offices/departments (departments in their own module; offices still served by `EmployeesModule` — same move pending), manager-cycle validation, deactivate-instead-of-delete, scoped reads (self/team/all, out-of-scope reads return 404), audit rows for employee create/role/manager/status changes (written in the same transaction), seed script (`bun run seed`: Head Office + Administration/Operations + HR admin), and CI running lint/unit/e2e/build against Postgres.
+- **Test evidence at M2 close:** 56 unit tests + 28 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`).
+- **Next to implement: M3 — Schedules and attendance** (section 6). The modules `schedules`, `attendance`, `leave`, and `periods` are still empty stubs, and the audit read endpoint does not exist yet (it lands in M5). The contract already contains the M3 entities (`ShiftTemplate`, `ScheduleAssignment`, `Holiday`, `Punch`, `AttendanceDay`), so M3 is behavior-only unless the calculator work proves a schema gap.
+
 ## 2. Timeline at a glance
 
 | Milestone | Scope                                        | Dates                   | Est. hours |
 | --------- | -------------------------------------------- | ----------------------- | ---------- |
-| **M0**    | Project setup and tooling                    | Wed Dec 16 – Fri Dec 18 | 5          |
-| **M1**    | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
-| **M2**    | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
-| **M3**    | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
+| **M0** ✅ | Project setup and tooling                    | Wed Dec 16 – Fri Dec 18 | 5          |
+| **M1** ✅ | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
+| **M2** ✅ | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
+| **M3** ⏭  | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
 | **M4**    | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
 | **M5**    | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
 | **M6**    | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
@@ -127,9 +134,18 @@ Steps:
 
 **Done when:** HR can create a manager and employees and assign managers; an employee sees only themselves; a manager sees only their team; audit rows exist for role/manager changes.
 
+**Status: ✅ Done (2026-12-18).** All "done when" criteria verified by e2e (employee=self-only 404s, manager=team-only, audit rows for role/manager/status). Implementation notes that differ from the literal steps above:
+
+- Refresh token is a JWT signed with `JWT_REFRESH_SECRET` (unique `jti` claim) whose SHA-256 hash is stored in `RefreshToken.tokenHash`; rotation revokes the old row in the same transaction, and reuse of a spent token revokes the employee's whole token family (`401 REFRESH_TOKEN_REUSED`).
+- `JwtStrategy` reloads the employee on every request and rejects `inactive` accounts immediately — stricter than FR-AUTH-5's "stops at next refresh".
+- Deactivation revokes refresh tokens inside the employees transaction; access tokens die via the strategy check. No `DELETE` endpoints anywhere.
+- Out-of-scope employee reads return `404 EMPLOYEE_NOT_FOUND`; invalid references in request bodies and manager-cycle rule breaks return `422` with stable codes (`SELF_MANAGER`, `MANAGER_CYCLE`, …).
+- Departments live in their own module (`src/modules/departments/`). Offices still follow the older pattern (routes served by `EmployeesModule`/`EmployeesService`) — moving them is a small follow-up mirroring the departments refactor.
+- Not in M2 (by design): the audit **read** endpoint (M5, section 8 step 7).
+
 ---
 
-## 6. M3 — Schedules and attendance (Jan 7 – Jan 14)
+## 6. M3 — Schedules and attendance (Jan 7 – Jan 14) ⏭ **Next up**
 
 **Goal:** the heart of the system: clock in/out with correct derived daily records.
 

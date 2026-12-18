@@ -39,6 +39,8 @@ by hand.
   class-validator `ValidationPipe`) are the accepted equivalents for
   testing and edge validation; the runtime is Bun with the
   `@nestjs/platform-node` adapter.
-- Risk: Prisma 8 is pre-release (`8.0.0-rc.*`). If its migration tooling
-  proves unstable, revisit before M3 — swapping means re-modelling the
-  same contract, not redesigning the modules.
+- Risk: Prisma 8 is pre-release (`8.0.0-rc.*`). M2 shipped on it without
+  tooling instability (contract edits + `db:init` used throughout, CI
+  green), so the revisit trigger is now: instability actually observed in
+  M3 — swapping means re-modelling the same contract, not redesigning the
+  modules.

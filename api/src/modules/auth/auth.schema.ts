@@ -1,8 +1,10 @@
 import z from "zod";
 import { ROLES } from "../../common/types/permissions.js";
+import { emailSchema } from "../../common/schemas/email.schema.js";
+import { uuidSchema } from "../../common/schemas/uuid.schema.js";
 
 export const loginSchema = z.strictObject({
-  email: z.email().transform((v) => v.toLowerCase()),
+  email: emailSchema,
   password: z.string().min(1).max(128),
 });
 
@@ -11,8 +13,8 @@ export const refreshTokenSchema = z.strictObject({
 });
 
 export const authEmployeeSchema = z.object({
-  id: z.uuid(),
-  email: z.email().transform((v) => v.toLowerCase()),
+  id: uuidSchema,
+  email: emailSchema,
   firstName: z.string(),
   lastName: z.string(),
   role: z.enum(ROLES),

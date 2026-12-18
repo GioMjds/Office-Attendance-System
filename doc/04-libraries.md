@@ -2,13 +2,15 @@
 
 Principle: use what Nest documents first-class, add a library only when it removes real work, and keep the list short.
 
+> **Status update (M1, see `adr/ADR-002-prisma-postgres.md`):** several rows below were superseded before/at implementation — Prisma 8 contract-first replaces TypeORM, Zod + `StandardSchemaValidationPipe` replaces class-validator, Vitest replaces Jest, and oxlint replaces ESLint. The runtime is Bun with `@nestjs/platform-node`. The table has been corrected where it described the retired choices; the install commands in section 4 are kept for history — use `bun install` and `api/package.json` as the source of truth.
+
 ## 1. Runtime
 
 | Library                                                       | Purpose                                            | Why this one                                              | Alternative                  |
 | ------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- | ---------------------------- |
-| `@nestjs/config`                                              | Typed, validated environment config                | Official; env validated at startup with `class-validator` | `zod` env schema             |
-| `@nestjs/typeorm`, `typeorm`, `pg`                            | ORM and PostgreSQL driver                          | Idiomatic with Nest; entities per module; migrations CLI  | Prisma                       |
-| `class-validator`, `class-transformer`                        | DTO validation and transformation                  | Nest's standard pipeline                                  | `zod` with a custom pipe     |
+| `@nestjs/config`                                              | Typed, validated environment config                | Official; env validated at startup with a Zod schema      | —                            |
+| `@prisma/orm-postgres` (Prisma 8) + `pg`                      | ORM and PostgreSQL driver                          | Contract-first schema with DB constraints modeled up front; see ADR-002 | TypeORM (original choice, superseded) |
+| `zod`                                                         | DTO validation and transformation                  | Standard Schema via Nest's `StandardSchemaValidationPipe` | `class-validator` (original choice, superseded) |
 | `@nestjs/jwt`, `@nestjs/passport`, `passport`, `passport-jwt` | JWT authentication                                 | Documented, widely understood                             | Custom guard with `jose`     |
 | `argon2`                                                      | Password and refresh-token hashing                 | Modern default; prebuilt binaries on Windows              | `bcrypt`                     |
 | `@nestjs/event-emitter`                                       | In-process domain events                           | Decouples feature modules                                 | None needed at this scale    |
@@ -25,9 +27,9 @@ Optional after the MVP: `nestjs-pino` (structured logging with request ids). Unt
 
 | Library                                            | Purpose                                             |
 | -------------------------------------------------- | --------------------------------------------------- |
-| `jest`, `ts-jest`, `supertest`                     | Unit and e2e tests (included by the Nest CLI)       |
-| `@faker-js/faker`                                  | Seed and fixture data                               |
-| `eslint`, `prettier`                               | Lint and format (included by the Nest CLI)          |
+| `vitest`, `supertest`                              | Unit and e2e tests                                    |
+| `@faker-js/faker`                                  | Seed and fixture data                                 |
+| `oxlint`, `prettier`                               | Lint (type-aware) and format                          |
 | `husky`, `lint-staged`                             | Pre-commit checks                                   |
 | `eslint-plugin-boundaries` or `dependency-cruiser` | Enforce module dependency rules (optional, from M3) |
 | `@types/passport-jwt`, `@types/luxon`              | Type definitions                                    |

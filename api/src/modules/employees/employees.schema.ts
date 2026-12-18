@@ -1,9 +1,11 @@
 import z from 'zod';
 import { paginationQuerySchema } from '../../common/pagination/pagination.schema.js';
+import { emailSchema } from '../../common/schemas/email.schema.js';
+import { isoDateSchema } from '../../common/schemas/iso-date.schema.js';
+import { nameSchema } from '../../common/schemas/name.schema.js';
+import { nonEmptyPatch } from '../../common/schemas/non-empty-patch.js';
+import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import { ROLES } from '../../common/types/permissions.js';
-
-export const uuidSchema = z.uuid();
-const emailSchema = z.email().transform((v) => v.toLowerCase());
 
 function isValidTimezone(value: string): boolean {
   try {
@@ -21,10 +23,6 @@ export const timezoneSchema = z
   .max(64)
   .refine(isValidTimezone, 'Invalid IANA timezone');
 
-const nameSchema = z.string().trim().min(1).max(120);
-const nonEmptyPatch = (msg: string) => (v: object) =>
-  Object.keys(v).length > 0 ? true : msg;
-
 export const createOfficeSchema = z.strictObject({
   name: nameSchema,
   timezone: timezoneSchema,
@@ -41,7 +39,7 @@ export const createEmployeeSchema = z.strictObject({
   firstName: nameSchema,
   lastName: nameSchema,
   role: z.enum(ROLES).default('employee'),
-  hireDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD'),
+  hireDate: isoDateSchema,
   officeId: uuidSchema,
   departmentId: uuidSchema.optional(),
   managerId: uuidSchema.nullable().optional(),
@@ -54,10 +52,7 @@ export const updateEmployeeSchema = z
     firstName: nameSchema.optional(),
     lastName: nameSchema.optional(),
     role: z.enum(ROLES).optional(),
-    hireDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
-      .optional(),
+    hireDate: isoDateSchema.optional(),
     officeId: uuidSchema.optional(),
     departmentId: uuidSchema.nullable().optional(),
     managerId: uuidSchema.nullable().optional(),

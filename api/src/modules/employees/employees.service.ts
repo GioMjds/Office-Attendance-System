@@ -2,8 +2,13 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { and, or } from '@prisma/orm-postgres/orm-client';
 import argon2 from 'argon2';
 import { PrismaService } from '../../database/prisma.service.js';
-import { DomainException } from '../../common/errors/domain.exception.js';
-import { isUniqueViolation } from '../../common/utils/unique-violation.js';
+import {
+  DomainException,
+  conflictOr,
+  notFound,
+  required,
+  unprocessable,
+} from '../../common/errors/domain.exception.js';
 import {
   paginatedResult,
   resolvePagination,
@@ -30,10 +35,6 @@ const ARGON_OPTIONS = {
   timeCost: 2,
   parallelism: 1,
 } as const;
-const notFound = (code: string, msg: string) =>
-  new DomainException(code, msg, HttpStatus.NOT_FOUND);
-const unprocessable = (code: string, msg: string) =>
-  new DomainException(code, msg, HttpStatus.UNPROCESSABLE_ENTITY);
 
 @Injectable()
 export class EmployeesService {
@@ -471,15 +472,4 @@ function isVisible(
   if (scope.kind === 'all') return true;
   if (scope.kind === 'self') return e.id === scope.actorId;
   return e.id === scope.actorId || e.managerId === scope.actorId; // team = self + direct reports only (D-6)
-}
-
-function conflictOr(err: unknown, code: string, message: string): unknown {
-  return isUniqueViolation(err)
-    ? new DomainException(code, message, HttpStatus.CONFLICT)
-    : err;
-}
-
-function required<T>(row: T | null | undefined, err: () => Error): T {
-  if (row == null) throw err();
-  return row;
 }

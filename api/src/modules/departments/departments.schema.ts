@@ -1,11 +1,8 @@
 import z from 'zod';
 import { paginationQuerySchema } from '../../common/pagination/pagination.schema.js';
-
-export const uuidSchema = z.uuid();
-
-const nameSchema = z.string().trim().min(1).max(120);
-const nonEmptyPatch = (msg: string) => (v: object) =>
-  Object.keys(v).length > 0 ? true : msg;
+import { nameSchema } from '../../common/schemas/name.schema.js';
+import { nonEmptyPatch } from '../../common/schemas/non-empty-patch.js';
+import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 
 export const createDepartmentSchema = z.strictObject({
   name: nameSchema,

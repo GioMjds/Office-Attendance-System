@@ -5,5 +5,6 @@ import { SchedulesController } from './schedules.controller.js';
 @Module({
   controllers: [SchedulesController],
   providers: [SchedulesService],
+  exports: [SchedulesService],
 })
 export class SchedulesModule {}

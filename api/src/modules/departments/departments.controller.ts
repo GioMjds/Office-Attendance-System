@@ -10,12 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
+import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import { DepartmentsService } from './departments.service.js';
 import {
   createDepartmentSchema,
   listDepartmentsQuerySchema,
   updateDepartmentSchema,
-  uuidSchema,
   type CreateDepartmentInput,
   type ListDepartmentsQuery,
   type UpdateDepartmentInput,

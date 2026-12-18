@@ -5,9 +5,9 @@ Status: accepted (M1)
 ## Context
 
 The MVP is one API with several feature modules (auth, access, employees,
-schedules, attendance, leave, periods, audit) built solo against a fixed
-deadline. The system needs module boundaries worth testing, without the
-operational cost of distributing them.
+offices, departments, schedules, attendance, leave, periods, audit) built
+solo against a fixed deadline. The system needs module boundaries worth
+testing, without the operational cost of distributing them.
 
 ## Decision
 

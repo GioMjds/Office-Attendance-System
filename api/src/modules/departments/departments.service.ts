@@ -1,7 +1,10 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
-import { DomainException } from '../../common/errors/domain.exception.js';
-import { isUniqueViolation } from '../../common/utils/unique-violation.js';
+import {
+  conflictOr,
+  notFound,
+  required,
+} from '../../common/errors/domain.exception.js';
 import {
   paginatedResult,
   resolvePagination,
@@ -13,9 +16,6 @@ import {
   type ListDepartmentsQuery,
   type UpdateDepartmentInput,
 } from './departments.schema.js';
-
-const notFound = (code: string, msg: string) =>
-  new DomainException(code, msg, HttpStatus.NOT_FOUND);
 
 @Injectable()
 export class DepartmentsService {
@@ -108,15 +108,4 @@ function mapDepartment(row: {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });
-}
-
-function conflictOr(err: unknown, code: string, message: string): unknown {
-  return isUniqueViolation(err)
-    ? new DomainException(code, message, HttpStatus.CONFLICT)
-    : err;
-}
-
-function required<T>(row: T | null | undefined, err: () => Error): T {
-  if (row == null) throw err();
-  return row;
 }

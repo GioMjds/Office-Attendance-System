@@ -2,7 +2,7 @@
 
 ## 1. MVP scope
 
-Modules: `auth`, `access`, `employees`, `schedules`, `attendance`, `leave`, `periods` (lock + export), `audit`.
+Modules: `auth`, `access`, `employees`, `offices`, `departments`, `schedules`, `attendance`, `leave`, `periods` (lock + export), `audit`.
 Deferred: `corrections`, `notifications`, geofencing, overtime. See `06-roadmap-phase-2.md`.
 
 The API surface (endpoints and request shapes) is designed at the start of each milestone, not up front.
@@ -39,10 +39,10 @@ Scope kinds: `self`, `team` (direct reports), `all`.
 ### 3.1 Auth (`auth`)
 
 - **FR-AUTH-1** Login with email and password; returns an access token (15 min) and refresh token (7 days).
-- **FR-AUTH-2** Refresh tokens rotate on use; the refresh token is stored hashed; logout invalidates it.
+- **FR-AUTH-2** Refresh tokens rotate on use; the refresh token is stored hashed; logout invalidates it. Reuse of an already-revoked refresh token is treated as theft: all of the employee's refresh tokens are revoked.
 - **FR-AUTH-3** Passwords are hashed with Argon2.
 - **FR-AUTH-4** Login is rate limited.
-- **FR-AUTH-5** Deactivated employees cannot log in; existing tokens stop working at the next refresh.
+- **FR-AUTH-5** Deactivated employees cannot log in. _(Implemented stricter in M2: the JWT strategy reloads the employee on every request and rejects inactive accounts immediately, so existing access tokens stop working at once — not only at the next refresh.)_
 
 ### 3.2 Employees (`employees`)
 

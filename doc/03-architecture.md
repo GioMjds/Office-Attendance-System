@@ -33,8 +33,10 @@ src/
   modules/
     auth/
     access/            # permission map + ScopeService
-    employees/         # employees, offices, departments
-    schedules/         # shift templates, assignments, holidays
+    employees/         # employees (offices routes currently served here too)
+    offices/           # offices (module exists; routes pending move out of employees, as departments was)
+    departments/       # departments (own module since the M2 follow-up)
+    schedules/         # shift templates, assignments, holidays (stub until M3)
     attendance/        # punches, attendance days
     leave/             # types, requests, ledger
     periods/           # pay periods, lock, export
@@ -105,7 +107,7 @@ Guarantees and caveats:
 
 ## 8. Security architecture
 
-Authentication: JWT access token carrying only `employeeId` and `role`. Team membership is never put in the token.
+Authentication: JWT access token carrying only `employeeId` and `role`. Team membership is never put in the token. The refresh token is a JWT signed with a separate secret (unique `jti` per issuance) whose SHA-256 hash is stored server-side; rotation revokes the old row, and reuse of a spent token revokes the employee's whole token family. `JwtAuthGuard`'s strategy reloads the employee from the database on every request and rejects deactivated accounts immediately, so deactivation — and role changes — take effect without waiting for token expiry.
 
 Authorization, four layers:
 
@@ -129,10 +131,12 @@ Additional: helmet, rate-limited login, whitelisted DTOs, response mappers (enti
 
 | Level         | What                                                             | Tooling          | Target                               |
 | ------------- | ---------------------------------------------------------------- | ---------------- | ------------------------------------ |
-| Unit (domain) | calculator, `workDate`, leave day counter, `ScopeService`        | Jest             | ≥ 90% on `domain/` and `common/time` |
-| Integration   | services + real Postgres: transactions, constraints, idempotency | Jest + test DB   | every service with writes            |
-| E2E           | HTTP flows and the **authorization matrix**                      | Jest + Supertest | all endpoints, all roles             |
-| Scenario      | seeded month run, CSV vs fixture                                 | Jest             | 1 canonical scenario                 |
+| Unit (domain) | calculator, `workDate`, leave day counter, `ScopeService`        | Vitest           | ≥ 90% on `domain/` and `common/time` |
+| Integration   | services + real Postgres: transactions, constraints, idempotency | Vitest + test DB | every service with writes            |
+| E2E           | HTTP flows and the **authorization matrix**                      | Vitest + Supertest | all endpoints, all roles             |
+| Scenario      | seeded month run, CSV vs fixture                                 | Vitest           | 1 canonical scenario                 |
+
+Tooling note (M1/M2 reality, see ADR-002): Vitest replaces Jest, and lint runs via `oxlint --type-aware` (`bun run lint`), not ESLint. Through M2 the suite is 56 unit tests and 28 e2e tests (auth, employees, guard pipeline) against a disposable `_test` database that is reset per suite.
 
 Rules:
 
@@ -150,7 +154,7 @@ Rules:
 
 - **Git**: short-lived feature branches off `main`, merged when green. Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`).
 - **ADRs**: one short markdown file per significant decision in `docs/adr/` (context, decision, consequences). Seeded from the decision log below.
-- **Lint/format**: ESLint + Prettier, enforced in a pre-commit hook and CI.
+- **Lint/format**: oxlint (type-aware) + Prettier, enforced in a pre-commit hook and CI.
 - **CI**: GitHub Actions running lint, unit, and e2e against a Postgres service container.
 - **Definition of done** for every module: migrations included, DTOs validated, permissions and scope applied, domain code unit-tested, e2e flow and authz cases covered, Swagger annotated, audit entries where required, README section updated.
 

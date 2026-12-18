@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { isUniqueViolation } from '../utils/unique-violation.js';
 
 export class DomainException extends HttpException {
   readonly code: string;
@@ -17,4 +18,25 @@ export class DomainException extends HttpException {
     this.code = code;
     this.details = details;
   }
+}
+
+export const notFound = (code: string, msg: string) =>
+  new DomainException(code, msg, HttpStatus.NOT_FOUND);
+
+export const unprocessable = (code: string, msg: string) =>
+  new DomainException(code, msg, HttpStatus.UNPROCESSABLE_ENTITY);
+
+export function conflictOr(
+  err: unknown,
+  code: string,
+  message: string,
+): unknown {
+  return isUniqueViolation(err)
+    ? new DomainException(code, message, HttpStatus.CONFLICT)
+    : err;
+}
+
+export function required<T>(row: T | null | undefined, err: () => Error): T {
+  if (row == null) throw err();
+  return row;
 }

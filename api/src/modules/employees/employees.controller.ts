@@ -11,13 +11,13 @@ import {
 } from '@nestjs/common';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator.js';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
+import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import type { AuthenticatedActor } from '../../common/types/permissions.js';
 import { EmployeesService } from './employees.service.js';
 import {
   createEmployeeSchema,
   listEmployeesQuerySchema,
   updateEmployeeSchema,
-  uuidSchema,
   type CreateEmployeeInput,
   type ListEmployeesQuery,
   type UpdateEmployeeInput,
