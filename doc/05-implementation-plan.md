@@ -1,0 +1,287 @@
+# OAS — Implementation Plan (MVP)
+
+**MVP target date: Friday, January 29, 2027** (backend, all MVP modules, authorization matrix, seeded demo, README).
+
+## 1. Planning assumptions
+
+- Start: **Wednesday, December 16, 2026**.
+- Capacity: **~10–12 focused hours per week**, about 70 hours total. If your real capacity differs, scale the dates proportionally; the order and scope stay the same.
+- Holiday buffer is built into M1 and M2 (Dec 24–25 and Jan 1 treated as off days).
+- Each milestone ends with a **demo-able, tested slice**, never "half a module".
+- Work is test-first for domain code and test-alongside for everything else.
+- **Stack deviation (accepted in M1, see `docs/adr/ADR-002-prisma-postgres.md`):** Prisma 8 contract-first + PostgreSQL replaces TypeORM; Bun + `@nestjs/platform-node` replaces npm/Express; Vitest replaces Jest; Zod `StandardSchemaValidationPipe` replaces class-validator `ValidationPipe`. Milestone steps below read against these equivalents (e.g. "migration" = edit contract + `contract:emit` + `db:init`).
+
+## 2. Timeline at a glance
+
+| Milestone | Scope                                        | Dates                   | Est. hours |
+| --------- | -------------------------------------------- | ----------------------- | ---------- |
+| **M0**    | Project setup and tooling                    | Wed Dec 16 – Fri Dec 18 | 5          |
+| **M1**    | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
+| **M2**    | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
+| **M3**    | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
+| **M4**    | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
+| **M5**    | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
+| **M6**    | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
+| **Gate**  | MVP exit review, go/no-go for Phase 2        | Fri Jan 29              | —          |
+
+Weekly checkpoint (15 minutes, Fridays): what is done, what slipped, what to cut (see section 12).
+
+---
+
+## 3. M0 — Project setup (Dec 16 – Dec 18)
+
+**Goal:** an empty but professional skeleton that runs, lints, tests, and talks to Postgres.
+
+Steps:
+
+1. Create the project (PowerShell, e.g. under `D:\dev`):
+   ```powershell
+   cd D:\dev
+   npm i -g @nestjs/cli
+   nest new oas-api --strict --package-manager npm
+   cd oas-api
+   git init
+   ```
+2. Install dependencies from `04-libraries.md`.
+3. Add `docker-compose.yml` with two Postgres services, dev (port 5432) and test (port 5433):
+   ```yaml
+   services:
+     db:
+       image: postgres:16
+       environment:
+         POSTGRES_USER: oas
+         POSTGRES_PASSWORD: oas
+         POSTGRES_DB: oas
+       ports: ["5432:5432"]
+       volumes: [db_data:/var/lib/postgresql/data]
+     db_test:
+       image: postgres:16
+       environment:
+         POSTGRES_USER: oas
+         POSTGRES_PASSWORD: oas
+         POSTGRES_DB: oas_test
+       ports: ["5433:5432"]
+   volumes:
+     db_data:
+   ```
+4. Add `.env.example` (never commit `.env`): `DATABASE_URL`, `TEST_DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `APP_TIMEZONE_DEFAULT`.
+5. Set up ESLint + Prettier rules, Husky + lint-staged pre-commit.
+6. Add GitHub Actions workflow: install, lint, unit tests (e2e is added in M2 with the Postgres service container).
+7. Create `docs/` and copy these six documents into it; create `docs/adr/` and write ADR-001 (modular monolith) and ADR-002 (TypeORM + Postgres).
+
+**Done when:** `docker compose up -d`, `npm run start:dev`, `npm test`, and `npm run lint` all succeed from a fresh clone, and the first commit and CI run are green.
+
+---
+
+## 4. M1 — Foundations (Dec 21 – Dec 30)
+
+**Goal:** the cross-cutting pieces every later module depends on.
+
+Steps:
+
+1. **Config module**: typed config class, environment validated at startup with `class-validator`; the app refuses to boot on bad config.
+2. **Database setup**: TypeORM data source, `synchronize: false`, scripts `migration:generate`, `migration:run`, `migration:revert`, a test-database bootstrap helper.
+3. **Global pipeline** in `main.ts`: `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`), helmet, `/api/v1` prefix, Swagger at `/docs`.
+4. **Error model**: `DomainException` base class with a stable `code`; exception filter mapping to the standard error body (`{ statusCode, code, message, details? }`).
+5. **`GET /health`** including a database ping.
+6. **`common/time`** (test-first):
+   - `ClockService` (injectable `now()`).
+   - `workDate(timestampUtc, officeTz, shift)`, including overnight shifts.
+   - Tests: normal day, overnight, midnight boundary, timezone offset boundary, DST zone (use a DST timezone in tests even if your office has none).
+7. **`access` module**:
+   - `Role` enum, `Permission` union type, role → permissions map (see `02-functional-specs.md` section 2).
+   - `@RequirePermission()` decorator and `PermissionsGuard`.
+   - `ScopeService.forActor(actor)` returning `{ kind: 'self' | 'team' | 'all', actorId }`, with unit tests for each role.
+   - `@CurrentActor()` param decorator.
+8. **Pagination helper** with a capped `limit`.
+
+**Done when:** a throwaway test controller proves the guard allows/denies by permission, `workDate` and `ScopeService` have full unit tests, the migration pipeline works, and CI is green.
+
+**Watch out:** don't build employees or auth here. `ScopeService` returns only a descriptor and has no database dependency; repositories apply it later.
+
+---
+
+## 5. M2 — Auth, employees, audit skeleton (Dec 31 – Jan 6)
+
+**Goal:** real users can log in, and HR can manage people, with every sensitive change audited.
+
+Steps:
+
+1. **Entities and migration**: `Office`, `Department`, `Employee`, `RefreshToken`.
+2. **`audit` module (skeleton)**: `AuditLog` entity; `AuditService.record(manager, { actor, action, entity, entityId, before, after })` that takes the caller's transaction manager so the entry commits atomically with the change.
+3. **`employees` module**:
+   - HR CRUD for offices, departments, employees.
+   - Manager assignment with validation: not self, no cycles.
+   - Deactivate instead of delete.
+   - Audit entries for role, manager, and status changes.
+   - Read endpoints apply `ScopeService` (self / team / all).
+4. **`auth` module**:
+   - Login (Argon2 verify), access token (15 min), refresh token (7 days) stored hashed, rotation on refresh, logout revocation.
+   - `JwtStrategy` loads the employee and rejects deactivated accounts.
+   - Throttle the login route.
+5. **Seed script**: one HR admin, one office with timezone, two departments.
+6. **E2E setup**: Jest e2e config against the test database; add the Postgres service container to CI.
+7. **Tests**:
+   - Unit: manager-cycle detection.
+   - E2E: login, refresh rotation (old token rejected), deactivated login rejected, HR-only endpoints rejected for others, manager sees only direct reports.
+
+**Done when:** HR can create a manager and employees and assign managers; an employee sees only themselves; a manager sees only their team; audit rows exist for role/manager changes.
+
+---
+
+## 6. M3 — Schedules and attendance (Jan 7 – Jan 14)
+
+**Goal:** the heart of the system: clock in/out with correct derived daily records.
+
+### Part A — Schedules (≈ 3 hours)
+
+1. Entities: `ShiftTemplate`, `ScheduleAssignment`, `Holiday`; migration.
+2. HR endpoints for each; assignment overlap rejected (transactional check or exclusion constraint).
+3. A read service exposing "shift for employee on date" and "is holiday" to other modules.
+
+### Part B — Calculator first (≈ 4 hours)
+
+Write `attendance/domain/attendance-calculator.ts` **test-first**. Input: sessions, shift snapshot, holiday flag, leave flag, "now", cutoff. Output: first_in, last_out, worked_minutes, late_minutes, status.
+
+Required test cases:
+
+- On time, within grace, late by 1 minute past grace
+- Overnight shift
+- Multiple sessions in a day
+- Open session before and after the cutoff
+- No punches before and after the cutoff
+- Holiday with and without punches
+- Approved leave with and without punches
+- Punch before shift start (early arrival)
+- Timezone boundary around midnight
+
+### Part C — Punching (≈ 5 hours)
+
+1. Entities: `Punch`, `AttendanceDay`; migration with unique constraints on `(employee_id, idempotency_key)` and `(employee_id, work_date)`.
+2. `PunchService.clockIn/clockOut`:
+   - One transaction per request.
+   - Take a per-employee `pg_advisory_xact_lock` first so concurrent requests cannot both pass the "no open session" check.
+   - Idempotency: if the key already exists, return the original result.
+   - Reject clock-in with an open session; reject clock-out without one.
+   - Reject writes into locked days (the lock arrives in M5; keep the check in place from now).
+3. Emit `punch.recorded`; the handler loads the day's punches and shift and upserts `AttendanceDay` through the calculator.
+4. HR adjustment endpoint: adds a punch with `source = adjustment`, mandatory reason, audit entry, emits `adjustment.recorded`.
+5. Nightly job (`@nestjs/schedule`): for each scheduled employee whose shift ended plus cutoff, mark `absent` or `incomplete`. Uses `ClockService`; idempotent.
+6. Read endpoints for days, scoped through `ScopeService`.
+
+### Part D — Tests (≈ 2 hours)
+
+- Integration: double submit with the same key, concurrent clock-ins (fire in parallel, expect exactly one success), recompute idempotency.
+- E2E: acceptance scenarios 1–4 and 7 from the spec.
+
+**Done when:** a seeded employee can clock in/out via the API, the day status is correct for the scenarios above, and parallel requests cannot create duplicate sessions.
+
+---
+
+## 7. M4 — Leave (Jan 15 – Jan 21)
+
+**Goal:** leave request → approval → ledger → attendance impact, with balances always right.
+
+Steps:
+
+1. Entities: `LeaveType`, `LeaveRequest`, `LeaveLedger`; migration.
+2. **Pure domain code** (test-first):
+   - `countLeaveDays(start, end, workingDays, holidays)`.
+   - Overlap check helper.
+   - Balance = sum of ledger entries.
+3. HR endpoints for leave types.
+4. `LeaveService`:
+   - `request`: validate dates, count days, check overlap and balance, create `PENDING`.
+   - `decide` (approve/reject): eligibility checked **at decision time** (actor is the employee's current manager, or HR when no manager; never the requester). On approve, in one transaction: update status, write negative ledger entry, write audit entry.
+   - `cancel`: pending (owner), or approved before start (owner or HR) with a reversing ledger entry.
+   - Emit `leave.approved` / `leave.cancelled`; the attendance handler recomputes affected days.
+5. Balance endpoint per employee and type.
+6. Yearly allowance grant job: idempotent per employee, type, and year.
+7. Tests:
+   - Unit: day counting across weekends and holidays, overlap edge cases (touching ranges).
+   - E2E: spec scenarios 5, 6, 8, and 9 (including manager transfer while a request is pending).
+   - Integration: concurrent approve and cancel on the same request ends in a consistent state.
+
+**Decision point (end of M4):** choose the frontend framework.
+
+**Done when:** the full leave lifecycle works, balances match the ledger, approved leave shows as `on_leave` in attendance, and out-of-scope decisions are rejected.
+
+---
+
+## 8. M5 — Pay periods, export, audit endpoints (Jan 22 – Jan 27)
+
+**Goal:** month-end close: lock, export, prove immutability.
+
+Steps:
+
+1. Entity `PayPeriod`; migration; non-overlap rule.
+2. `PeriodService.lock`:
+   - Collect blockers: `incomplete` days, pending leave overlapping the period. If any, reject with the list.
+   - Otherwise set `LOCKED`, emit `period.locked` (attendance marks days `locked`), write an audit entry.
+3. `PeriodService.unlock` (HR only): reverse the lock, emit `period.unlocked`, audit entry.
+4. Enforce immutability: `PunchService` and the adjustment path reject writes whose work date falls in a locked period.
+5. Monthly summary query: per employee, scheduled days, present, late, absent, leave days by type, worked hours.
+6. CSV export via `csv-stringify`; mark the period `EXPORTED` on first export; Payroll role can read exports of locked periods only.
+7. Audit read endpoint with filters (actor, entity, date range), HR only.
+8. Tests: scenario 10, 11, and the export fixture comparison (scenario 12).
+
+**Done when:** a period with blockers cannot be locked, a locked period rejects every write path, and the exported CSV matches the expected fixture byte for byte.
+
+---
+
+## 9. M6 — Hardening and documentation (Jan 28 – Jan 29)
+
+Steps:
+
+1. **Authorization matrix test**: table-driven e2e that loops roles × endpoints × {self, report, stranger} and asserts the expected status. Generated from a single declarative table so adding an endpoint forces adding its row.
+2. **Scenario test**: a full seeded month (HR, 2 managers, ~10 employees, 2 shifts including overnight) exercising punches, leave, nightly jobs, lock, and export.
+3. **Seed command** producing the demo dataset.
+4. **Swagger polish**: tags, descriptions, example payloads, error codes documented.
+5. **README**: purpose, architecture diagram, setup in 5 commands, demo credentials, test commands, link to docs and ADRs.
+6. **ADRs** for decisions D-1 to D-8.
+7. Tag `v0.1.0`.
+
+---
+
+## 10. MVP exit review (Friday, Jan 29)
+
+Check every item from the success criteria in `01-project-context.md` section 7. Anything unmet becomes the first task of the next phase or extends the MVP; **Phase 2 does not start until the MVP is green.**
+
+---
+
+## 11. Definition of done (every module)
+
+- [ ] Migration included and reversible
+- [ ] DTOs validated, entities never returned directly
+- [ ] Permission decorator and scope applied on every endpoint
+- [ ] Domain rules in pure code with unit tests
+- [ ] Integration test for each write path with constraints or concurrency
+- [ ] E2E tests for the main flow and authorization cases
+- [ ] Audit entries where the spec requires them
+- [ ] Swagger annotations and stable error codes
+- [ ] README or docs updated; CI green
+
+## 12. If you fall behind: the cut list
+
+Cut in this order, each item replaced by the simpler alternative:
+
+| Order | Cut                        | Simpler alternative                          |
+| ----- | -------------------------- | -------------------------------------------- |
+| 1     | Refresh-token rotation     | Single access token with a longer TTL (1 h)  |
+| 2     | Yearly allowance grant job | Seed allowances; document the job as Phase 2 |
+| 3     | Team summary endpoint      | Export only                                  |
+| 4     | Module boundary lint rule  | Rely on review and the written rules         |
+| 5     | Nightly reconciliation job | Recompute on demand only                     |
+| 6     | Husky pre-commit           | CI only                                      |
+
+**Never cut:** calculator tests, idempotent punching with locking, the authorization matrix, period immutability, and decision-time approval eligibility. These are the project's reason to exist.
+
+## 13. Risk checkpoints
+
+| When      | Question                                         | If "no"                          |
+| --------- | ------------------------------------------------ | -------------------------------- |
+| End of M1 | Are `workDate` and `ScopeService` fully tested?  | Stop; do not start M2            |
+| Mid M3    | Is the calculator green on all listed cases?     | Fix before writing endpoints     |
+| End of M3 | Do parallel clock-ins yield exactly one session? | Fix locking before leave         |
+| End of M4 | Are balances provably the ledger sum?            | Fix before periods               |
+| End of M5 | Does any write path bypass the lock?             | Add the missing guard and a test |
