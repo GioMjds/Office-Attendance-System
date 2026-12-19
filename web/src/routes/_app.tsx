@@ -1,6 +1,13 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
+import type { Permission } from '@/api/types';
 import { useAuth } from '@/auth/use-auth';
 import { Button } from '@/components/ui/button';
+import { hasPermission } from '@/lib/permissions';
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: ({ context, location }) => {
@@ -14,11 +21,42 @@ export const Route = createFileRoute('/_app')({
   component: AppLayout,
 });
 
-const NAV_ITEMS = [
+interface NavItem {
+  label: string;
+  to:
+    | '/'
+    | '/attendance'
+    | '/leave'
+    | '/approvals'
+    | '/admin/employees'
+    | '/admin/offices'
+    | '/admin/schedules'
+    | '/admin/leave-types';
+  permission?: Permission;
+}
+
+const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '/' },
   { label: 'Attendance', to: '/attendance' },
   { label: 'Leave', to: '/leave' },
-] as const;
+  { label: 'Approvals', to: '/approvals', permission: 'leave:approve' },
+  {
+    label: 'Employees',
+    to: '/admin/employees',
+    permission: 'employees:manage',
+  },
+  { label: 'Offices', to: '/admin/offices', permission: 'employees:manage' },
+  {
+    label: 'Schedules',
+    to: '/admin/schedules',
+    permission: 'schedules:manage',
+  },
+  {
+    label: 'Leave policy',
+    to: '/admin/leave-types',
+    permission: 'leave-policy:manage',
+  },
+];
 
 function AppLayout() {
   const { auth, queryClient } = Route.useRouteContext();
@@ -28,7 +66,7 @@ function AppLayout() {
 
   const handleLogout = async () => {
     await auth.logout();
-    queryCacheReset(queryClient);
+    queryClient.clear();
     await navigate({ to: '/login' });
   };
 
@@ -39,15 +77,20 @@ function AppLayout() {
           <span className="text-sm font-semibold tracking-tight">
             Office Attendance
           </span>
-          <nav className="flex items-center gap-1">
-            {NAV_ITEMS.map((item) => (
-              <a
+          <nav className="flex flex-wrap items-center gap-1">
+            {NAV_ITEMS.filter(
+              (item) =>
+                !item.permission ||
+                hasPermission(employee?.role, item.permission),
+            ).map((item) => (
+              <Link
                 key={item.to}
-                href={item.to}
-                className="px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+                to={item.to}
+                activeOptions={{ exact: true }}
+                className="px-2 py-1 text-xs text-muted-foreground hover:text-foreground data-[status=active]:font-medium data-[status=active]:text-foreground"
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
           </nav>
         </div>
@@ -66,8 +109,4 @@ function AppLayout() {
       </main>
     </div>
   );
-}
-
-function queryCacheReset(queryClient: { clear: () => void }): void {
-  queryClient.clear();
 }

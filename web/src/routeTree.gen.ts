@@ -12,6 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
+import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
+import { Route as AppLeaveRouteImport } from './routes/_app/leave'
+import { Route as AppAdminEmployeesRouteImport } from './routes/_app/admin/employees'
+import { Route as AppAdminLeaveTypesRouteImport } from './routes/_app/admin/leave-types'
+import { Route as AppAdminOfficesRouteImport } from './routes/_app/admin/offices'
+import { Route as AppAdminSchedulesRouteImport } from './routes/_app/admin/schedules'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -27,27 +34,112 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppApprovalsRoute = AppApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAttendanceRoute = AppAttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLeaveRoute = AppLeaveRouteImport.update({
+  id: '/leave',
+  path: '/leave',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminEmployeesRoute = AppAdminEmployeesRouteImport.update({
+  id: '/admin/employees',
+  path: '/admin/employees',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminLeaveTypesRoute = AppAdminLeaveTypesRouteImport.update({
+  id: '/admin/leave-types',
+  path: '/admin/leave-types',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminOfficesRoute = AppAdminOfficesRouteImport.update({
+  id: '/admin/offices',
+  path: '/admin/offices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSchedulesRoute = AppAdminSchedulesRouteImport.update({
+  id: '/admin/schedules',
+  path: '/admin/schedules',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
+  '/approvals': typeof AppApprovalsRoute
+  '/attendance': typeof AppAttendanceRoute
+  '/leave': typeof AppLeaveRoute
+  '/admin/employees': typeof AppAdminEmployeesRoute
+  '/admin/leave-types': typeof AppAdminLeaveTypesRoute
+  '/admin/offices': typeof AppAdminOfficesRoute
+  '/admin/schedules': typeof AppAdminSchedulesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/approvals': typeof AppApprovalsRoute
+  '/attendance': typeof AppAttendanceRoute
+  '/leave': typeof AppLeaveRoute
   '/': typeof AppIndexRoute
+  '/admin/employees': typeof AppAdminEmployeesRoute
+  '/admin/leave-types': typeof AppAdminLeaveTypesRoute
+  '/admin/offices': typeof AppAdminOfficesRoute
+  '/admin/schedules': typeof AppAdminSchedulesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/approvals': typeof AppApprovalsRoute
+  '/_app/attendance': typeof AppAttendanceRoute
+  '/_app/leave': typeof AppLeaveRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/employees': typeof AppAdminEmployeesRoute
+  '/_app/admin/leave-types': typeof AppAdminLeaveTypesRoute
+  '/_app/admin/offices': typeof AppAdminOfficesRoute
+  '/_app/admin/schedules': typeof AppAdminSchedulesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/approvals'
+    | '/attendance'
+    | '/leave'
+    | '/admin/employees'
+    | '/admin/leave-types'
+    | '/admin/offices'
+    | '/admin/schedules'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/'
-  id: '__root__' | '/_app' | '/login' | '/_app/'
+  to:
+    | '/login'
+    | '/approvals'
+    | '/attendance'
+    | '/leave'
+    | '/'
+    | '/admin/employees'
+    | '/admin/leave-types'
+    | '/admin/offices'
+    | '/admin/schedules'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/_app/approvals'
+    | '/_app/attendance'
+    | '/_app/leave'
+    | '/_app/'
+    | '/_app/admin/employees'
+    | '/_app/admin/leave-types'
+    | '/_app/admin/offices'
+    | '/_app/admin/schedules'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -78,15 +170,78 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/approvals': {
+      id: '/_app/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof AppApprovalsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/attendance': {
+      id: '/_app/attendance'
+      path: '/attendance'
+      fullPath: '/attendance'
+      preLoaderRoute: typeof AppAttendanceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/leave': {
+      id: '/_app/leave'
+      path: '/leave'
+      fullPath: '/leave'
+      preLoaderRoute: typeof AppLeaveRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/employees': {
+      id: '/_app/admin/employees'
+      path: '/admin/employees'
+      fullPath: '/admin/employees'
+      preLoaderRoute: typeof AppAdminEmployeesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/leave-types': {
+      id: '/_app/admin/leave-types'
+      path: '/admin/leave-types'
+      fullPath: '/admin/leave-types'
+      preLoaderRoute: typeof AppAdminLeaveTypesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/offices': {
+      id: '/_app/admin/offices'
+      path: '/admin/offices'
+      fullPath: '/admin/offices'
+      preLoaderRoute: typeof AppAdminOfficesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/schedules': {
+      id: '/_app/admin/schedules'
+      path: '/admin/schedules'
+      fullPath: '/admin/schedules'
+      preLoaderRoute: typeof AppAdminSchedulesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppApprovalsRoute: typeof AppApprovalsRoute
+  AppAttendanceRoute: typeof AppAttendanceRoute
+  AppLeaveRoute: typeof AppLeaveRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAdminEmployeesRoute: typeof AppAdminEmployeesRoute
+  AppAdminLeaveTypesRoute: typeof AppAdminLeaveTypesRoute
+  AppAdminOfficesRoute: typeof AppAdminOfficesRoute
+  AppAdminSchedulesRoute: typeof AppAdminSchedulesRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppApprovalsRoute: AppApprovalsRoute,
+  AppAttendanceRoute: AppAttendanceRoute,
+  AppLeaveRoute: AppLeaveRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAdminEmployeesRoute: AppAdminEmployeesRoute,
+  AppAdminLeaveTypesRoute: AppAdminLeaveTypesRoute,
+  AppAdminOfficesRoute: AppAdminOfficesRoute,
+  AppAdminSchedulesRoute: AppAdminSchedulesRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

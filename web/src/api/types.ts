@@ -65,3 +65,227 @@ export interface ApiErrorEnvelope {
   message: string;
   details?: unknown;
 }
+
+// ---------------------------------------------------------------------------
+// Attendance (api/src/modules/attendance/attendance.schema.ts)
+// ---------------------------------------------------------------------------
+
+export type PunchType = 'in' | 'out';
+export type PunchSource = 'web' | 'adjustment' | 'correction';
+
+export interface AttendancePunch {
+  id: string;
+  employeeId: string;
+  type: PunchType;
+  occurredAt: string;
+  workDate: string;
+  source: PunchSource;
+  idempotencyKey: string;
+  reason: string | null;
+  adjustedById: string | null;
+  createdAt: string;
+}
+
+export interface ShiftSnapshot {
+  shiftTemplateId: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  graceMinutes: number;
+  breakMinutes: number;
+  timezone: string;
+}
+
+export const ATTENDANCE_STATUSES = [
+  'present',
+  'late',
+  'absent',
+  'on_leave',
+  'holiday',
+  'incomplete',
+] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+
+export interface AttendanceDay {
+  id: string;
+  employeeId: string;
+  workDate: string;
+  shift: ShiftSnapshot;
+  firstIn: string | null;
+  lastOut: string | null;
+  workedMinutes: number;
+  lateMinutes: number;
+  status: AttendanceStatus;
+  locked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /attendance/current: the actor's open session and its day, if any. */
+export interface CurrentAttendance {
+  openPunch: AttendancePunch | null;
+  day: AttendanceDay | null;
+}
+
+/** POST /attendance/clock-in, /clock-out and /adjustments response. */
+export interface ClockResponse {
+  punch: AttendancePunch;
+  day: AttendanceDay;
+}
+
+// ---------------------------------------------------------------------------
+// Leave (api/src/modules/leave/leave.schema.ts)
+// ---------------------------------------------------------------------------
+
+export const LEAVE_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+] as const;
+export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
+
+export const LEDGER_REASONS = [
+  'accrual',
+  'request',
+  'reversal',
+  'adjustment',
+] as const;
+export type LedgerReason = (typeof LEDGER_REASONS)[number];
+
+export interface LeaveType {
+  id: string;
+  name: string;
+  annualAllowance: number;
+  isPaid: boolean;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  leaveTypeId: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string | null;
+  status: LeaveStatus;
+  approverId: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LedgerEntry {
+  id: string;
+  employeeId: string;
+  leaveTypeId: string;
+  deltaDays: number;
+  reason: LedgerReason;
+  requestId: string | null;
+  grantYear: number | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface LeaveBalanceEntry {
+  leaveTypeId: string;
+  leaveTypeName: string;
+  annualAllowance: number;
+  balance: number;
+  totalGranted: number;
+  totalUsed: number;
+  totalReversed: number;
+  entries: LedgerEntry[];
+}
+
+/** GET /leave/balances/:employeeId */
+export interface LeaveBalanceResponse {
+  employeeId: string;
+  balances: LeaveBalanceEntry[];
+}
+
+// ---------------------------------------------------------------------------
+// Employees (api/src/modules/employees/employees.schema.ts)
+// ---------------------------------------------------------------------------
+
+export type EmployeeStatus = 'active' | 'inactive';
+
+export interface Employee {
+  id: string;
+  email: string;
+  employeeNo: string;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  status: EmployeeStatus;
+  hireDate: string;
+  officeId: string;
+  departmentId: string | null;
+  managerId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Offices, departments and schedules
+// (api/src/modules/employees and api/src/modules/{offices,departments,schedules})
+// ---------------------------------------------------------------------------
+
+export interface Office {
+  id: string;
+  name: string;
+  timezone: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Department {
+  id: string;
+  name: string;
+  officeId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShiftTemplate {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  graceMinutes: number;
+  breakMinutes: number;
+  workingDays: number[];
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShiftAssignment {
+  id: string;
+  employeeId: string;
+  shiftTemplateId: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  createdAt: string;
+}
+
+export interface Holiday {
+  id: string;
+  officeId: string;
+  date: string;
+  name: string;
+  createdAt: string;
+}
+
+/** POST /leave/grants/yearly */
+export interface YearlyGrantResult {
+  year: number;
+  granted: number;
+  skipped: number;
+}

@@ -1,0 +1,532 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import z from 'zod';
+import { departmentsApi } from '@/api/services/departments';
+import { employeesApi } from '@/api/services/employees';
+import type {
+  CreateEmployeeInput,
+  UpdateEmployeeInput,
+} from '@/api/services/employees';
+import { officesApi } from '@/api/services/offices';
+import type { Employee, Role } from '@/api/types';
+import { ROLES } from '@/api/types';
+import { Badge } from '@/components/badge';
+import { Field, Input, Select } from '@/components/field';
+import { FormPanel } from '@/components/form-panel';
+import { Table, Td, Th } from '@/components/table';
+import { Button } from '@/components/ui/button';
+import { errorMessage } from '@/lib/errors';
+import { formatDate } from '@/lib/format';
+import { hasPermission } from '@/lib/permissions';
+
+const PAGE_SIZE = 20;
+
+const searchSchema = z.object({
+  status: z.enum(['active', 'inactive']).optional().catch(undefined),
+  role: z.enum(ROLES).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).optional().catch(undefined),
+});
+
+export const Route = createFileRoute('/_app/admin/employees')({
+  validateSearch: searchSchema,
+  beforeLoad: ({ context }) => {
+    const employee = context.auth.getSnapshot().employee;
+    if (!employee || !hasPermission(employee.role, 'employees:manage')) {
+      throw redirect({ to: '/' });
+    }
+  },
+  component: EmployeesAdminPage,
+});
+
+type Editing = Employee | 'new' | null;
+
+type SaveVariables =
+  | { kind: 'create'; input: CreateEmployeeInput }
+  | { kind: 'update'; id: string; input: UpdateEmployeeInput };
+
+function formValue(data: FormData, name: string): string {
+  return String(data.get(name) ?? '').trim();
+}
+
+function optionalValue(data: FormData, name: string): string | undefined {
+  const value = formValue(data, name);
+  return value || undefined;
+}
+
+function EmployeesAdminPage() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const queryClient = useQueryClient();
+  const page = search.page ?? 1;
+  const [editing, setEditing] = useState<Editing>(null);
+
+  const employeesQuery = useQuery({
+    queryKey: [
+      'employees',
+      'admin',
+      { status: search.status, role: search.role, page },
+    ],
+    queryFn: () =>
+      employeesApi.list({
+        status: search.status,
+        role: search.role,
+        page,
+        limit: PAGE_SIZE,
+      }),
+  });
+  const officesQuery = useQuery({
+    queryKey: ['offices', 'all'],
+    queryFn: () => officesApi.list({ limit: 100 }),
+  });
+  const departmentsQuery = useQuery({
+    queryKey: ['departments', 'all'],
+    queryFn: () => departmentsApi.list({ limit: 100 }),
+  });
+  const managersQuery = useQuery({
+    queryKey: ['employees', 'lookup'],
+    queryFn: () => employeesApi.list({ limit: 100 }),
+  });
+
+  const invalidate = () =>
+    void queryClient.invalidateQueries({ queryKey: ['employees'] });
+
+  const save = useMutation({
+    mutationFn: (vars: SaveVariables) =>
+      vars.kind === 'create'
+        ? employeesApi.create(vars.input)
+        : employeesApi.update(vars.id, vars.input),
+    onSuccess: () => {
+      setEditing(null);
+      invalidate();
+    },
+  });
+
+  const toggle = useMutation({
+    mutationFn: (employee: Employee) =>
+      employee.status === 'active'
+        ? employeesApi.deactivate(employee.id)
+        : employeesApi.reactivate(employee.id),
+    onSuccess: invalidate,
+  });
+
+  const officeName = (id: string) =>
+    officesQuery.data?.items.find((office) => office.id === id)?.name ??
+    id.slice(0, 8);
+
+  return (
+    <section className="flex flex-col gap-6">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Employees</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage accounts, roles and assignments.
+          </p>
+        </div>
+        <Button size="sm" onClick={() => setEditing('new')}>
+          New employee
+        </Button>
+      </div>
+
+      {editing && (
+        <EmployeeForm
+          key={editing === 'new' ? 'new' : editing.id}
+          employee={editing === 'new' ? undefined : editing}
+          offices={officesQuery.data?.items ?? []}
+          departments={departmentsQuery.data?.items ?? []}
+          managers={managersQuery.data?.items ?? []}
+          officeName={officeName}
+          save={save}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Select
+          aria-label="Filter by status"
+          className="h-8 w-36"
+          value={search.status ?? ''}
+          onChange={(event) =>
+            void navigate({
+              search: (prev) => ({
+                ...prev,
+                status: (event.target.value ||
+                  undefined) as typeof search.status,
+                page: undefined,
+              }),
+            })
+          }
+        >
+          <option value="">All statuses</option>
+          <option value="active">active</option>
+          <option value="inactive">inactive</option>
+        </Select>
+        <Select
+          aria-label="Filter by role"
+          className="h-8 w-36"
+          value={search.role ?? ''}
+          onChange={(event) =>
+            void navigate({
+              search: (prev) => ({
+                ...prev,
+                role: (event.target.value || undefined) as typeof search.role,
+                page: undefined,
+              }),
+            })
+          }
+        >
+          <option value="">All roles</option>
+          {ROLES.map((role) => (
+            <option key={role} value={role}>
+              {role}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      {toggle.error && (
+        <p className="text-xs text-destructive">{errorMessage(toggle.error)}</p>
+      )}
+
+      {employeesQuery.isPending ? (
+        <p className="text-xs text-muted-foreground">Loading employees…</p>
+      ) : employeesQuery.isError ? (
+        <p className="text-xs text-destructive">
+          {errorMessage(employeesQuery.error)}
+        </p>
+      ) : employeesQuery.data.items.length === 0 ? (
+        <p className="border border-border p-6 text-xs text-muted-foreground">
+          No employees match these filters.
+        </p>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>No.</Th>
+              <Th>Name</Th>
+              <Th>Email</Th>
+              <Th>Role</Th>
+              <Th>Status</Th>
+              <Th>Office</Th>
+              <Th>Hire date</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {employeesQuery.data.items.map((employee) => (
+              <tr key={employee.id}>
+                <Td className="font-mono">{employee.employeeNo}</Td>
+                <Td className="whitespace-nowrap">
+                  {employee.firstName} {employee.lastName}
+                </Td>
+                <Td className="text-muted-foreground">{employee.email}</Td>
+                <Td>{employee.role}</Td>
+                <Td>
+                  <Badge
+                    tone={employee.status === 'active' ? 'positive' : 'neutral'}
+                  >
+                    {employee.status}
+                  </Badge>
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {officeName(employee.officeId)}
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {formatDate(employee.hireDate)}
+                </Td>
+                <Td className="text-right whitespace-nowrap">
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setEditing(employee)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant={
+                      employee.status === 'active' ? 'destructive' : 'outline'
+                    }
+                    disabled={
+                      toggle.isPending && toggle.variables.id === employee.id
+                    }
+                    onClick={() => toggle.mutate(employee)}
+                  >
+                    {employee.status === 'active' ? 'Deactivate' : 'Reactivate'}
+                  </Button>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+
+      {employeesQuery.data && employeesQuery.data.totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>
+            Page {employeesQuery.data.page} of {employeesQuery.data.totalPages}{' '}
+            · {employeesQuery.data.total} employees
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() =>
+                void navigate({
+                  search: (prev) => ({ ...prev, page: page - 1 }),
+                })
+              }
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= employeesQuery.data.totalPages}
+              onClick={() =>
+                void navigate({
+                  search: (prev) => ({ ...prev, page: page + 1 }),
+                })
+              }
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EmployeeForm({
+  employee,
+  offices,
+  departments,
+  managers,
+  officeName,
+  save,
+  onCancel,
+}: {
+  employee?: Employee;
+  offices: Array<{ id: string; name: string }>;
+  departments: Array<{ id: string; name: string; officeId: string }>;
+  managers: Employee[];
+  officeName: (id: string) => string;
+  save: {
+    mutate: (vars: SaveVariables) => void;
+    isPending: boolean;
+    error: unknown;
+  };
+  onCancel: () => void;
+}) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const isEdit = Boolean(employee);
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFormError(null);
+    const data = new FormData(event.currentTarget);
+    const common = {
+      employeeNo: formValue(data, 'employeeNo'),
+      firstName: formValue(data, 'firstName'),
+      lastName: formValue(data, 'lastName'),
+      role: formValue(data, 'role') as Role,
+      hireDate: formValue(data, 'hireDate'),
+      officeId: formValue(data, 'officeId'),
+      email: formValue(data, 'email'),
+    };
+    if (
+      !common.email ||
+      !common.employeeNo ||
+      !common.firstName ||
+      !common.lastName ||
+      !common.hireDate ||
+      !common.officeId
+    ) {
+      setFormError('Email, number, name, hire date and office are required.');
+      return;
+    }
+
+    if (isEdit && employee) {
+      save.mutate({
+        kind: 'update',
+        id: employee.id,
+        input: {
+          ...common,
+          departmentId: optionalValue(data, 'departmentId') ?? null,
+          managerId: optionalValue(data, 'managerId') ?? null,
+        },
+      });
+      return;
+    }
+
+    const password = formValue(data, 'password');
+    if (password.length < 8) {
+      setFormError('Password must be at least 8 characters.');
+      return;
+    }
+    save.mutate({
+      kind: 'create',
+      input: {
+        ...common,
+        password,
+        departmentId: optionalValue(data, 'departmentId'),
+        managerId: optionalValue(data, 'managerId') ?? null,
+      },
+    });
+  };
+
+  return (
+    <FormPanel
+      title={
+        employee
+          ? `Edit ${employee.firstName} ${employee.lastName}`
+          : 'New employee'
+      }
+      onClose={onCancel}
+    >
+      <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Email" htmlFor="email">
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            defaultValue={employee?.email}
+            required
+          />
+        </Field>
+        {!employee && (
+          <Field
+            label="Password"
+            htmlFor="password"
+            hint="At least 8 characters."
+          >
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              minLength={8}
+              maxLength={128}
+              required
+            />
+          </Field>
+        )}
+        <Field label="Employee number" htmlFor="employeeNo">
+          <Input
+            id="employeeNo"
+            name="employeeNo"
+            defaultValue={employee?.employeeNo}
+            maxLength={32}
+            required
+          />
+        </Field>
+        <Field label="Role" htmlFor="role">
+          <Select
+            id="role"
+            name="role"
+            defaultValue={employee?.role ?? 'employee'}
+          >
+            {ROLES.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="First name" htmlFor="firstName">
+          <Input
+            id="firstName"
+            name="firstName"
+            defaultValue={employee?.firstName}
+            required
+          />
+        </Field>
+        <Field label="Last name" htmlFor="lastName">
+          <Input
+            id="lastName"
+            name="lastName"
+            defaultValue={employee?.lastName}
+            required
+          />
+        </Field>
+        <Field label="Hire date" htmlFor="hireDate">
+          <Input
+            id="hireDate"
+            name="hireDate"
+            type="date"
+            defaultValue={employee?.hireDate}
+            required
+          />
+        </Field>
+        <Field label="Office" htmlFor="officeId">
+          <Select
+            id="officeId"
+            name="officeId"
+            defaultValue={employee?.officeId ?? ''}
+            required
+          >
+            <option value="" disabled>
+              Select an office
+            </option>
+            {offices.map((office) => (
+              <option key={office.id} value={office.id}>
+                {office.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Department" htmlFor="departmentId">
+          <Select
+            id="departmentId"
+            name="departmentId"
+            defaultValue={employee?.departmentId ?? ''}
+          >
+            <option value="">No department</option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.name} · {officeName(department.officeId)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Manager" htmlFor="managerId">
+          <Select
+            id="managerId"
+            name="managerId"
+            defaultValue={employee?.managerId ?? ''}
+          >
+            <option value="">No manager</option>
+            {managers
+              .filter((manager) => manager.id !== employee?.id)
+              .map((manager) => (
+                <option key={manager.id} value={manager.id}>
+                  {manager.firstName} {manager.lastName} ({manager.employeeNo})
+                </option>
+              ))}
+          </Select>
+        </Field>
+
+        {formError && (
+          <p className="text-xs text-destructive sm:col-span-2">{formError}</p>
+        )}
+        {save.error != null && (
+          <p className="text-xs text-destructive sm:col-span-2">
+            {errorMessage(save.error)}
+          </p>
+        )}
+
+        <div className="flex gap-2 sm:col-span-2">
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending
+              ? 'Saving…'
+              : employee
+                ? 'Save changes'
+                : 'Create employee'}
+          </Button>
+        </div>
+      </form>
+    </FormPanel>
+  );
+}

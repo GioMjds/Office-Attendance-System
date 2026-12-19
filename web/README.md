@@ -58,11 +58,12 @@ Seeded demo logins (after `bun run seed` in `api/`): `hr@oas.local`,
 
 ```
 src/
-  api/          client.ts (fetch wrapper), types.ts (mirrored API contract), services/
+  api/          client.ts (fetch wrapper), query.ts, types.ts (mirrored API contract), services/
   auth/         auth-store.ts (framework-agnostic state), use-auth.ts
-  components/   ui/ (shadcn vendored)
-  lib/          permissions.ts (mirrors the API role map), query-client.ts
-  routes/       __root.tsx, login.tsx, _app.tsx (guarded layout), _app/index.tsx
+  components/   field.tsx, table.tsx, badge.tsx, status-badge.tsx, ui/ (shadcn vendored)
+  lib/          permissions.ts (mirrors the API role map), format.ts, errors.ts, query-client.ts
+  routes/       __root.tsx, login.tsx, _app.tsx (guarded layout), _app/index.tsx (clock),
+                _app/attendance.tsx, _app/leave.tsx, _app/approvals.tsx
 ```
 
 `VITE_API_BASE_URL` (optional) overrides the API origin; leave it unset in dev
