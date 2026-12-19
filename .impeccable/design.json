@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T00:00:00.000Z",
+  "title": "Design System: Office Attendance System",
+  "extensions": {
+    "colorMeta": {
+      "plum-ink": {
+        "role": "primary",
+        "displayName": "Plum Ink",
+        "canonical": "#713B4B",
+        "tonalRamp": [
+          "oklch(0.150 0.035 2.0)",
+          "oklch(0.264 0.062 2.0)",
+          "oklch(0.379 0.078 2.0)",
+          "oklch(0.493 0.078 2.0)",
+          "oklch(0.607 0.078 2.0)",
+          "oklch(0.721 0.078 2.0)",
+          "oklch(0.836 0.062 2.0)",
+          "oklch(0.950 0.035 2.0)"
+        ]
+      },
+      "plum-deep": {
+        "role": "primary",
+        "displayName": "Plum Deep",
+        "canonical": "#492631",
+        "tonalRamp": [
+          "oklch(0.150 0.035 2.0)",
+          "oklch(0.264 0.062 2.0)",
+          "oklch(0.379 0.078 2.0)",
+          "oklch(0.493 0.078 2.0)",
+          "oklch(0.607 0.078 2.0)",
+          "oklch(0.721 0.078 2.0)",
+          "oklch(0.836 0.062 2.0)",
+          "oklch(0.950 0.035 2.0)"
+        ]
+      },
+      "plum-night": {
+        "role": "neutral",
+        "displayName": "Plum Night",
+        "canonical": "#28151A",
+        "tonalRamp": [
+          "oklch(0.150 0.020 2.0)",
+          "oklch(0.264 0.040 2.0)",
+          "oklch(0.379 0.055 2.0)",
+          "oklch(0.493 0.065 2.0)",
+          "oklch(0.607 0.070 2.0)",
+          "oklch(0.721 0.065 2.0)",
+          "oklch(0.836 0.050 2.0)",
+          "oklch(0.950 0.028 2.0)"
+        ]
+      },
+      "plum-hover": {
+        "role": "primary",
+        "displayName": "Plum Hover",
+        "canonical": "#894B5C",
+        "tonalRamp": [
+          "oklch(0.150 0.035 2.0)",
+          "oklch(0.264 0.062 2.0)",
+          "oklch(0.379 0.078 2.0)",
+          "oklch(0.493 0.078 2.0)",
+          "oklch(0.607 0.078 2.0)",
+          "oklch(0.721 0.078 2.0)",
+          "oklch(0.836 0.062 2.0)",
+          "oklch(0.950 0.035 2.0)"
+        ]
+      },
+      "plum-mist": {
+        "role": "neutral",
+        "displayName": "Plum Mist",
+        "canonical": "#936872",
+        "tonalRamp": [
+          "oklch(0.150 0.030 2.0)",
+          "oklch(0.264 0.052 2.0)",
+          "oklch(0.379 0.068 2.0)",
+          "oklch(0.493 0.072 2.0)",
+          "oklch(0.607 0.068 2.0)",
+          "oklch(0.721 0.058 2.0)",
+          "oklch(0.836 0.045 2.0)",
+          "oklch(0.950 0.025 2.0)"
+        ]
+      },
+      "plum-muted": {
+        "role": "neutral",
+        "displayName": "Plum Muted",
+        "canonical": "#814656",
+        "tonalRamp": [
+          "oklch(0.150 0.035 2.0)",
+          "oklch(0.264 0.062 2.0)",
+          "oklch(0.379 0.078 2.0)",
+          "oklch(0.493 0.078 2.0)",
+          "oklch(0.607 0.078 2.0)",
+          "oklch(0.721 0.078 2.0)",
+          "oklch(0.836 0.062 2.0)",
+          "oklch(0.950 0.035 2.0)"
+        ]
+      },
+      "mauve": {
+        "role": "secondary",
+        "displayName": "Mauve",
+        "canonical": "#A65F70",
+        "tonalRamp": [
+          "oklch(0.150 0.042 5.1)",
+          "oklch(0.264 0.075 5.1)",
+          "oklch(0.379 0.094 5.1)",
+          "oklch(0.493 0.094 5.1)",
+          "oklch(0.607 0.094 5.1)",
+          "oklch(0.721 0.094 5.1)",
+          "oklch(0.836 0.075 5.1)",
+          "oklch(0.950 0.042 5.1)"
+        ]
+      },
+      "blush": {
+        "role": "tertiary",
+        "displayName": "Blush",
+        "canonical": "#DDAEAD",
+        "tonalRamp": [
+          "oklch(0.150 0.025 19.8)",
+          "oklch(0.264 0.044 19.8)",
+          "oklch(0.379 0.055 19.8)",
+          "oklch(0.493 0.055 19.8)",
+          "oklch(0.607 0.055 19.8)",
+          "oklch(0.721 0.055 19.8)",
+          "oklch(0.836 0.044 19.8)",
+          "oklch(0.950 0.025 19.8)"
+        ]
+      },
+      "blush-tint": {
+        "role": "tertiary",
+        "displayName": "Blush Tint",
+        "canonical": "#EACEC9",
+        "tonalRamp": [
+          "oklch(0.150 0.025 19.8)",
+          "oklch(0.264 0.044 19.8)",
+          "oklch(0.379 0.055 19.8)",
+          "oklch(0.493 0.055 19.8)",
+          "oklch(0.607 0.055 19.8)",
+          "oklch(0.721 0.055 19.8)",
+          "oklch(0.836 0.044 19.8)",
+          "oklch(0.950 0.025 19.8)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "canonical": "#F7EEE5",
+        "tonalRamp": [
+          "oklch(0.150 0.007 67.6)",
+          "oklch(0.264 0.012 67.6)",
+          "oklch(0.379 0.015 67.6)",
+          "oklch(0.493 0.015 67.6)",
+          "oklch(0.607 0.015 67.6)",
+          "oklch(0.721 0.015 67.6)",
+          "oklch(0.836 0.012 67.6)",
+          "oklch(0.950 0.007 67.6)"
+        ]
+      },
+      "parchment": {
+        "role": "neutral",
+        "displayName": "Parchment",
+        "canonical": "#FBF7F3",
+        "tonalRamp": [
+          "oklch(0.150 0.007 67.6)",
+          "oklch(0.264 0.012 67.6)",
+          "oklch(0.379 0.015 67.6)",
+          "oklch(0.493 0.015 67.6)",
+          "oklch(0.607 0.015 67.6)",
+          "oklch(0.721 0.015 67.6)",
+          "oklch(0.836 0.012 67.6)",
+          "oklch(0.950 0.007 67.6)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page titles and empty-state headlines only — the ledger's running head." },
+      "headline": { "displayName": "Headline", "purpose": "Section headings above tables and panels." },
+      "title": { "displayName": "Title", "purpose": "Card and panel titles, dialog headings." },
+      "body": { "displayName": "Body", "purpose": "All prose, form text, and explanatory text in the system sans stack." },
+      "label": { "displayName": "Label", "purpose": "Table headers, field labels, status tags, and any small datum in mono." }
+    },
+    "shadows": [
+      {
+        "name": "overlay",
+        "value": "0 8px 24px rgba(40, 21, 26, 0.18)",
+        "purpose": "Floating menus, popovers, dialogs, and drawers only; the sole shadow in the system."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Default easing for state transitions (Tailwind v4 default)."
+      },
+      {
+        "name": "press-feedback",
+        "value": "transform 100ms ease-out, translateY(1px) on active",
+        "purpose": "Button press settle, as implemented in the current Button component."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action per view region; square plum stamp with cream mono label.",
+      "html": "<button class=\"ds-btn-primary\">Clock in</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 0; background: #713B4B; color: #F7EEE5; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), transform 100ms ease-out; } .ds-btn-primary:hover { background: #894B5C; } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: none; border-color: #A65F70; box-shadow: 0 0 0 1px rgba(166, 95, 112, 0.5); } .ds-btn-primary:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action on parchment with a plum-mist edge; square, same mono label.",
+      "html": "<button class=\"ds-btn-outline\">Export CSV</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 1px solid #936872; border-radius: 0; background: #FBF7F3; color: #713B4B; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), transform 100ms ease-out; } .ds-btn-outline:hover { background: #EACEC9; } .ds-btn-outline:active { transform: translateY(1px); } .ds-btn-outline:focus-visible { outline: none; border-color: #A65F70; box-shadow: 0 0 0 1px rgba(166, 95, 112, 0.5); } .ds-btn-outline:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ruled cell for exactly-entered values; parchment ground, plum-mist edge, mauve focus ring.",
+      "html": "<input class=\"ds-input\" value=\"09:00\" aria-label=\"Shift start\" />",
+      "css": ".ds-input { height: 32px; padding: 0 10px; border: 1px solid #936872; border-radius: 0; background: #FBF7F3; color: #713B4B; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-input::placeholder { color: #936872; } .ds-input:focus-visible { outline: none; border-color: #A65F70; box-shadow: 0 0 0 1px rgba(166, 95, 112, 0.5); } .ds-input:disabled { opacity: 0.5; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Parchment sheet on the cream ground with a blush-tint edge and 8px radius; no resting shadow.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Leave balance</p><p class=\"ds-card-body\">Vacation: 12.0 days remaining</p></div>",
+      "css": ".ds-card { background: #FBF7F3; color: #713B4B; border: 1px solid #EACEC9; border-radius: 8px; padding: 16px; } .ds-card-title { margin: 0 0 8px; font-family: 'JetBrains Mono Variable', monospace; font-size: 18px; font-weight: 600; line-height: 1.4; } .ds-card-body { margin: 0; font-family: ui-sans-system, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; font-weight: 400; line-height: 1.5; }"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "description": "Cream mono label on the plum-ink sidebar; active item takes a blush fill with plum-deep text.",
+      "html": "<a class=\"ds-nav-item ds-nav-active\" href=\"#attendance\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6.25\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 5v3l2 2\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"square\"/></svg>Attendance</a>",
+      "css": ".ds-nav-item { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; height: 32px; border-radius: 0; background: #713B4B; color: #F7EEE5; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; text-decoration: none; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-nav-item:hover { background: #894B5C; } .ds-nav-item:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #A65F70; } .ds-nav-active { background: #DDAEAD; color: #492631; } .ds-nav-active:hover { background: #DDAEAD; }"
+    },
+    {
+      "name": "Status Tag — Present",
+      "kind": "chip",
+      "description": "Attendance verdict label; plum-deep word on a blush-tint ground, square corners.",
+      "html": "<span class=\"ds-tag-present\">Present</span>",
+      "css": ".ds-tag-present { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 0; background: #EACEC9; color: #492631; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; text-transform: uppercase; }"
+    },
+    {
+      "name": "Status Tag — Late",
+      "kind": "chip",
+      "description": "Late verdict; white word on a mauve ground (4.67:1), never mauve text on cream.",
+      "html": "<span class=\"ds-tag-late\">Late</span>",
+      "css": ".ds-tag-late { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 0; background: #A65F70; color: #FFFFFF; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; text-transform: uppercase; }"
+    },
+    {
+      "name": "Data Table Header",
+      "kind": "custom",
+      "description": "Ruled ledger table head: blush-tint ground, tracked mono labels in plum-deep, 1px rules.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Employee</th><th>First in</th><th>Status</th></tr></thead><tbody><tr><td>A. Santos</td><td>09:11</td><td><span class=\"ds-tag-late\">Late</span></td></tr></tbody></table>",
+      "css": ".ds-table { width: 100%; border-collapse: collapse; background: #F7EEE5; color: #713B4B; font-family: ui-sans-system, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 1.5; } .ds-table th { background: #EACEC9; color: #492631; font-family: 'JetBrains Mono Variable', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; text-transform: uppercase; text-align: left; padding: 8px 10px; border-bottom: 1px solid #936872; } .ds-table td { padding: 8px 10px; border-bottom: 1px solid #EACEC9; } .ds-table tbody tr:hover { background: #FBF7F3; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Bound Ledger",
+    "overview": "OAS is designed like a bound office ledger retinted in plum and cream: ruled entries, exact times, and rows a manager or auditor can trust at a glance. Every surface answers one question first — who was here, when, and what is still unresolved — before it decorates anything. The plum ink is the handwriting; the cream ground is the page; mauve and blush are the annotations, never the message itself.\n\nThe system is deliberately flat and exact. Structure comes from tonal layering (cream page, parchment panels), 1px rules in blush tints, and fixed-width mono figures that line up in columns — the visual equivalent of PRODUCT.md's principle that raw facts are recorded immutably and everything else is derived. If a screen could be mistaken for a generic blue-grey HR dashboard, it has failed, however tidy it looks.\n\nStatus note: the frontmatter above is the normative target confirmed with the user on 2026-12-19, and the plum retint is now implemented in `web/src/styles.css` (shadcn semantic tokens mapped from this palette, dark mode from Plum Night; body text uses the sans stack below while headings and data keep JetBrains Mono). Re-run document scan mode once the first real app shell and components land, to capture their tokens from code.",
+    "keyCharacteristics": [
+      "Cream page, parchment panels, plum ink — four colors, no other hues except semantic error red.",
+      "Mono for data (times, durations, status, amounts), sans for prose; never color alone — status is always a text label too.",
+      "Flat by default: 1px borders and tonal steps carry structure; shadows exist only under floating overlays.",
+      "Sharp controls (0px), softly rounded containers (6–10px), ruled tables with aligned mono columns.",
+      "Operate register throughout: dense enough for daily HR/manager scanning, calm enough for monthly payroll close."
+    ],
+    "rules": [
+      {
+        "name": "The Plum Ink Rule",
+        "body": "Deep plum (#713B4B) is the only color allowed to carry normal-size text on cream or parchment; if a label is small, it is Plum Ink or Plum Deep, full stop.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mauve Restraint Rule",
+        "body": "Mauve (#A65F70) annotates, it never narrates: no body copy, no small labels, no long table columns in Mauve on cream (4.08:1) — large/bold text, icons, borders, and state fills only.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blush Is a Ground Rule",
+        "body": "Blush (#DDAEAD) and Blush Tint (#EACEC9) are fills for rows, badges, and panels; text placed on them is Plum Deep (small) or Plum Ink (bold/large), never Mauve or Cream.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono-for-Data Rule",
+        "body": "If it can be counted, timed, or totaled, it is set in JetBrains Mono — clock times, worked minutes, late minutes, leave balances, employee numbers. If it must be read as a sentence, it is set in the sans. Mixed-setting a single datum is always a bug.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal, Not Shadowed Rule",
+        "body": "If an element needs to separate from the page at rest, give it Parchment and a 1px border — never a resting shadow, a blur, or a second border weight.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Sharp Hand, Soft Page Rule",
+        "body": "Anything a user presses or types into is square (0px); anything that merely contains content may round to md (8px) or lg (10px) — and nothing rounds past lg.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** set Cream (#F7EEE5) as the page ground and Parchment (#FBF7F3) as the panel ground in light mode, with Plum Ink (#713B4B) carrying primary actions, headings, and normal-size text (7.54:1 on Cream).",
+      "**Do** use Mauve (#A65F70) for large/bold text, icons, borders, focus rings, and state fills — and white text when Mauve is the fill (4.67:1).",
+      "**Do** reserve Blush (#DDAEAD) and Blush Tint (#EACEC9) for fills, header grounds, badges, and hairlines, with Plum Deep (#492631) text on them (6.69:1).",
+      "**Do** set every time, duration, count, status, and total in JetBrains Mono Variable, and every sentence of prose in the system sans stack.",
+      "**Do** keep controls square (0px), containers at 6–10px radius, borders at 1px, and resting surfaces shadowless with tonal steps instead.",
+      "**Do** lay out data views full-width under a Plum Ink sidebar, cap prose measures near 42rem, and follow the 4px spacing scale (4/8/16/24/32/48px).",
+      "**Do** encode attendance status as a mono text label first and a color second, using the Status Tags mapping above."
+    ],
+    "donts": [
+      "**Don't** introduce neutral greys, blues, or new hues into the interface — the ramp is plum, mauve, blush, and cream, with semantic red reserved for destructive/error states only.",
+      "**Don't** set body copy or small labels in Mauve on Cream (4.08:1) or in Plum Mist (#936872) on Cream — both fail AA for normal text.",
+      "**Don't** put Mauve or Cream text on Blush fills, or use Blush as a text or icon color on Cream.",
+      "**Don't** set prose in JetBrains Mono, punch rounded pills into buttons, or round any container past 10px — mono is for data and headings, square is for anything pressed.",
+      "**Don't** add resting drop shadows, glass/blur surfaces, gradients, or zebra striping to tables; separation is tonal grounds plus 1px rules.",
+      "**Don't** center narrow forms as floating cards on desktop, invent breakpoints outside the Tailwind defaults, or use spacing values off the 4px scale.",
+      "**Don't** rely on color alone for status, error, or selection — every tinted state also carries its word, icon, border, or fill difference in the label."
+    ]
+  }
+}
