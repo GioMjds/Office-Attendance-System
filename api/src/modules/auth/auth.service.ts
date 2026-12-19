@@ -9,9 +9,9 @@ import { ClockService } from '../../common/time/clock.service.js';
 import { parseDurationToSeconds } from './duration.js';
 import {
   authEmployeeSchema,
-  tokenPairSchema,
+  issuedTokenPairSchema,
+  type IssuedTokenPair,
   type LoginInput,
-  type RefreshInput,
   type TokenPair,
 } from './auth.schema.js';
 
@@ -45,7 +45,7 @@ export class AuthService {
     private readonly clock: ClockService,
   ) {}
 
-  async login(input: LoginInput): Promise<TokenPair> {
+  async login(input: LoginInput): Promise<IssuedTokenPair> {
     const employee = await this.prisma.db.orm.public.Employee.where((e) =>
       e.email.eq(input.email),
     ).first();
@@ -74,8 +74,9 @@ export class AuthService {
     return this.issuePair(this.prisma.db, employee);
   }
 
-  async refresh(input: RefreshInput): Promise<TokenPair> {
-    const tokenHash = hashToken(input.refreshToken);
+  async refresh(refreshToken: string | undefined): Promise<IssuedTokenPair> {
+    if (!refreshToken) throw invalidRefresh();
+    const tokenHash = hashToken(refreshToken);
 
     let reuseEmployeeId: string | null = null;
     try {
@@ -126,11 +127,12 @@ export class AuthService {
     }
   }
 
-  async logout(input: RefreshInput): Promise<{ ok: true }> {
+  async logout(refreshToken: string | undefined): Promise<{ ok: true }> {
+    if (!refreshToken) return { ok: true };
     try {
-      await this.verifyRefresh(input.refreshToken);
+      await this.verifyRefresh(refreshToken);
       const row = await this.prisma.db.orm.public.RefreshToken.where({
-        tokenHash: hashToken(input.refreshToken),
+        tokenHash: hashToken(refreshToken),
       }).first();
 
       if (row && !row.revokedAt) {
@@ -161,7 +163,7 @@ export class AuthService {
   private async issuePair(
     client: OrmClient,
     employee: TokenEmployee,
-  ): Promise<TokenPair> {
+  ): Promise<IssuedTokenPair> {
     const now = this.clock.now();
     const accessTtl = this.ttlSeconds('JWT_ACCESS_TTL', '15m');
     const refreshTtl = this.ttlSeconds('JWT_REFRESH_TTL', '7d');
@@ -181,9 +183,10 @@ export class AuthService {
       tokenHash: hashToken(refreshToken),
       expiresAt: new Date(now.getTime() + refreshTtl * 1000),
     });
-    return tokenPairSchema.parse({
+    return issuedTokenPairSchema.parse({
       accessToken,
       refreshToken,
+      refreshExpiresIn: refreshTtl,
       tokenType: 'Bearer',
       expiresIn: accessTtl,
       employee: {

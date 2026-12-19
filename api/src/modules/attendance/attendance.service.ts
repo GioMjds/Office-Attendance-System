@@ -7,6 +7,7 @@ import {
   unprocessable,
 } from '../../common/errors/domain.exception.js';
 import { ClockService } from '../../common/time/clock.service.js';
+import { workDate } from '../../common/time/work-date.js';
 import {
   paginatedResult,
   resolvePagination,
@@ -23,6 +24,7 @@ import {
 import { calculateAttendanceDay } from './domain/attendance-calculator.js';
 import { shiftWindow } from './domain/shift-window.js';
 import {
+  currentResponseSchema,
   type ListDaysQuery,
   type ListPunchesQuery,
 } from './attendance.schema.js';
@@ -179,6 +181,57 @@ export class AttendanceService {
     }
     this.logger.log(`reconcileDueDays processed ${processed} day(s)`);
     return processed;
+  }
+
+  /**
+   * The actor's open session (latest punch is an `in`) and the attendance
+   * day it belongs to. With no open session, the day is resolved the same
+   * way clock-in resolves it — today's candidate schedule, falling back to
+   * yesterday's for the overnight tail — via the shared `workDate()` mapping.
+   * Read-only: never creates a day, so both fields are null before the
+   * first punch of the day.
+   */
+  async getCurrent(actor: AuthenticatedActor) {
+    const employeeId = actor.employeeId;
+    const latest = await this.prisma.db.orm.public.Punch.where({ employeeId })
+      .orderBy((p) => p.occurredAt.desc())
+      .orderBy((p) => p.createdAt.desc())
+      .first();
+    const openPunch = latest?.type === 'in' ? latest : null;
+
+    let dayWorkDate = openPunch?.workDate;
+    if (!dayWorkDate) {
+      const employee = await this.prisma.db.orm.public.Employee.where({
+        id: employeeId,
+      }).first();
+      if (!employee)
+        return currentResponseSchema.parse({ openPunch: null, day: null });
+      const office = await this.prisma.db.orm.public.Office.where({
+        id: employee.officeId,
+      }).first();
+      const timezone = office?.timezone ?? 'UTC';
+      const now = this.clock.now();
+      const local = DateTime.fromJSDate(now, { zone: timezone });
+      const today = local.toISODate();
+      if (!today)
+        return currentResponseSchema.parse({ openPunch: null, day: null });
+      const yesterday = local.minus({ days: 1 }).toISODate();
+      const candidate =
+        (await this.schedules.resolveSchedule(employeeId, today)) ??
+        (yesterday !== null
+          ? await this.schedules.resolveSchedule(employeeId, yesterday)
+          : null);
+      dayWorkDate = candidate ? workDate(now, timezone, candidate) : today;
+    }
+
+    const day = await this.prisma.db.orm.public.AttendanceDay.where({
+      employeeId,
+      workDate: dayWorkDate,
+    }).first();
+    return currentResponseSchema.parse({
+      openPunch: openPunch ? mapPunch(openPunch) : null,
+      day: day ? mapDay(day) : null,
+    });
   }
 
   async listDays(

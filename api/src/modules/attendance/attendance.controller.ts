@@ -63,6 +63,13 @@ export class AttendanceController {
     return this.punches.adjust(actor, body);
   }
 
+  @Get('current')
+  @RequirePermission('attendance:read')
+  @HttpCode(HttpStatus.OK)
+  getCurrent(@CurrentActor() actor: AuthenticatedActor) {
+    return this.attendance.getCurrent(actor);
+  }
+
   @Get('days')
   @RequirePermission('attendance:read')
   @HttpCode(HttpStatus.OK)

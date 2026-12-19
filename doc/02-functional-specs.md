@@ -38,7 +38,7 @@ Scope kinds: `self`, `team` (direct reports), `all`.
 
 ### 3.1 Auth (`auth`)
 
-- **FR-AUTH-1** Login with email and password; returns an access token (15 min) and refresh token (7 days).
+- **FR-AUTH-1** Login with email and password; returns an access token (15 min) in the body and a refresh token (7 days) in an httpOnly cookie (`Path=/api/v1/auth`, `SameSite=Lax`, `Secure` in production).
 - **FR-AUTH-2** Refresh tokens rotate on use; the refresh token is stored hashed; logout invalidates it. Reuse of an already-revoked refresh token is treated as theft: all of the employee's refresh tokens are revoked.
 - **FR-AUTH-3** Passwords are hashed with Argon2.
 - **FR-AUTH-4** Login is rate limited.

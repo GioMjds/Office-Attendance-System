@@ -8,6 +8,7 @@ import {
 import { NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import request from 'supertest';
 import argon2 from 'argon2';
+import cookieParser from 'cookie-parser';
 import { assertTestDatabaseUrl, resetTestDatabase } from './test-database.js';
 import { ClockService } from '../../src/common/time/clock.service.js';
 
@@ -71,6 +72,7 @@ export async function createTestApp(
     ],
   });
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  app.use(cookieParser()); // mirror main.ts
   await app.init();
   return app;
 }
@@ -166,7 +168,6 @@ export async function seedPeople(
 
 export interface TokenPairBody {
   accessToken: string;
-  refreshToken: string;
   tokenType: string;
   expiresIn: number;
   employee: {
@@ -178,15 +179,58 @@ export interface TokenPairBody {
   };
 }
 
+/**
+ * loginAs() result: the response body spread flat (for the suites that only
+ * need `accessToken`), plus the raw body, the raw Set-Cookie headers, and
+ * the refresh token extracted from the httpOnly cookie — the refresh token
+ * is never in the body.
+ */
+export interface LoginTokens extends TokenPairBody {
+  body: TokenPairBody;
+  refreshToken: string;
+  setCookie: string[] | undefined;
+}
+
+/** Extract the refreshToken value from Set-Cookie header(s), if present. */
+export function refreshTokenFromSetCookie(
+  setCookie: string[] | string | undefined,
+): string | undefined {
+  if (!setCookie) return undefined;
+  const lines = Array.isArray(setCookie) ? setCookie : [setCookie];
+  for (const line of lines) {
+    const first = line.split(';')[0] ?? '';
+    const eq = first.indexOf('=');
+    if (eq === -1) continue;
+    if (first.slice(0, eq).trim() !== 'refreshToken') continue;
+    const value = first.slice(eq + 1).trim();
+    if (!value) return undefined;
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+/** `Cookie` header value carrying a refresh token. */
+export function refreshCookieHeader(refreshToken: string): string {
+  return `refreshToken=${refreshToken}`;
+}
+
 /** POST /auth/login and return the token pair (asserts 200). Counts toward the 5/min login throttle — reuse tokens across a suite. */
 export async function loginAs(
   app: NestNodeApplication,
   email: string,
   password: string = TEST_PASSWORD,
-): Promise<TokenPairBody> {
+): Promise<LoginTokens> {
   const res = await request(app.getHttpServer())
     .post('/api/v1/auth/login')
     .send({ email, password })
     .expect(200);
-  return res.body as TokenPairBody;
+  const body = res.body as TokenPairBody;
+  const setCookie = res.headers['set-cookie'];
+  const refreshToken = refreshTokenFromSetCookie(setCookie);
+  if (!refreshToken) throw new Error('login did not set a refreshToken cookie');
+  return { ...body, body, refreshToken, setCookie };
 }

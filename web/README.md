@@ -1,194 +1,69 @@
-Welcome to your new TanStack Start app!
+# OAS Web
 
-# Getting Started
+Vite + React SPA for the Office Attendance System. Talks to the NestJS API in
+[`../api`](../api) under `/api/v1`; see [`../doc`](../doc) for the specs.
 
-To run this application:
+## Stack
+
+- Vite 8, React 19, TypeScript (strict)
+- TanStack Router (file-based routes in `src/routes/`)
+- TanStack Query (server state)
+- Tailwind CSS v4 + shadcn/ui (`base-lyra`, Base UI, Phosphor icons)
+- react-hook-form + Zod, Luxon
+- Vitest + Testing Library
+
+## Run
+
+The API must be running (default `http://localhost:4000`):
+
+```bash
+cd ../api
+bun run start:dev   # or: bun run start
+```
+
+Then, in `web/`:
 
 ```bash
 bun install
-bun --bun run dev
+bun run dev        # http://localhost:3000, /api proxied to :4000
 ```
 
-# Building For Production
+Seeded demo logins (after `bun run seed` in `api/`): `hr@oas.local`,
+`admin@oas.local`, `employee@oas.local` — password `ChangeMe123!`.
 
-To build this application for production:
+## Scripts
 
-```bash
-bun --bun run build
+| Command                            | What it does                                         |
+| ---------------------------------- | ---------------------------------------------------- |
+| `bun run dev`                      | Dev server on port 3000                              |
+| `bun run build`                    | Production build to `dist/`                          |
+| `bun run preview`                  | Serve the production build                           |
+| `bun run gen`                      | Regenerate `src/routeTree.gen.ts` from `src/routes/` |
+| `bun run lint`                     | ESLint                                               |
+| `bun run typecheck`                | `tsc --noEmit`                                       |
+| `bun run test`                     | Unit tests (Vitest)                                  |
+| `bun run format` / `bun run check` | Prettier write / check                               |
+
+## Auth model
+
+- The access token (Bearer, 15 min) lives **in memory only** (`src/auth/`).
+- The refresh token (7 days) is an **httpOnly cookie** set by the API, scoped to
+  `/api/v1/auth`; frontend code never sees it. On load the app silently
+  refreshes, and any 401 triggers one single-flight refresh + retry
+  (`src/api/client.ts`).
+- `src/routes/_app.tsx` is the protected pathless layout; `/login` accepts
+  `?redirect=` (sanitized to same-origin paths) to return after sign-in.
+
+## Layout
+
+```
+src/
+  api/          client.ts (fetch wrapper), types.ts (mirrored API contract), services/
+  auth/         auth-store.ts (framework-agnostic state), use-auth.ts
+  components/   ui/ (shadcn vendored)
+  lib/          permissions.ts (mirrors the API role map), query-client.ts
+  routes/       __root.tsx, login.tsx, _app.tsx (guarded layout), _app/index.tsx
 ```
 
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
-
-```bash
-bun --bun run lint
-bun --bun run format
-bun --bun run check
-```
-
-
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+`VITE_API_BASE_URL` (optional) overrides the API origin; leave it unset in dev
+to use the Vite proxy.

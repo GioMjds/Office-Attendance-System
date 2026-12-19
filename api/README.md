@@ -24,18 +24,18 @@ Health: `GET /health/live`, `GET /health/ready` (includes a DB ping).
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `bun run start:dev` | Dev server (watch) |
-| `bun run build` | Production build to `dist/` |
-| `bun run lint` | oxlint (type-aware) over `src/` and `test/` |
-| `bun run format` | Prettier over `src/` and `test/` |
-| `bun run test` | Unit tests (Vitest) |
-| `bun run test:e2e` | E2E tests (Vitest + Supertest) |
-| `bun run contract:emit` | Regenerate `prisma/contract.json` / `.d.ts` after editing the contract |
-| `bun run db:init` | Create/apply schema in the database |
-| `bun run seed` | Seed dev DB: Head Office, 2 departments, HR admin (`hr@oas.local` / `ChangeMe123!`, override with `SEED_ADMIN_*`) |
-| `bun run migration:status` | Show migration status |
+| Command                    | What it does                                                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `bun run start:dev`        | Dev server (watch)                                                                                                |
+| `bun run build`            | Production build to `dist/`                                                                                       |
+| `bun run lint`             | oxlint (type-aware) over `src/` and `test/`                                                                       |
+| `bun run format`           | Prettier over `src/` and `test/`                                                                                  |
+| `bun run test`             | Unit tests (Vitest)                                                                                               |
+| `bun run test:e2e`         | E2E tests (Vitest + Supertest)                                                                                    |
+| `bun run contract:emit`    | Regenerate `prisma/contract.json` / `.d.ts` after editing the contract                                            |
+| `bun run db:init`          | Create/apply schema in the database                                                                               |
+| `bun run seed`             | Seed dev DB: Head Office, 2 departments, HR admin (`hr@oas.local` / `ChangeMe123!`, override with `SEED_ADMIN_*`) |
+| `bun run migration:status` | Show migration status                                                                                             |
 
 ## Layout
 
@@ -59,6 +59,10 @@ Health: `GET /health/live`, `GET /health/ready` (includes a DB ping).
   `src/config/env.schema.ts` and validated fail-fast at boot.
 - Errors use the standard body `{ statusCode, code, message, details? }`;
   throw `DomainException` for business rules.
+- Auth: the access token is a Bearer header; the refresh token is an
+  httpOnly cookie scoped to `/api/v1/auth` (set by login/refresh, cleared by
+  logout) and never appears in a response body. Send cookies with requests
+  (`credentials: 'include'` in the browser).
 - Every non-public route must declare `@RequirePermission(...)` —
   `PermissionsGuard` fails closed otherwise. `ScopeService` decides whose
   data (self/team/all) separately from permission.

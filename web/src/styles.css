@@ -20,7 +20,8 @@ body {
 }
 
 @theme inline {
-  --font-sans: ui-sans-system, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    ui-sans-system, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-heading: var(--font-mono);
   --font-mono: 'JetBrains Mono Variable', monospace;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -97,12 +98,12 @@ body {
   --radius: 0.625rem;
   --sidebar: #713b4b;
   --sidebar-foreground: #f7eee5;
-  --sidebar-primary: #DDAEAD;
+  --sidebar-primary: #ddaead;
   --sidebar-primary-foreground: #492631;
   --sidebar-accent: #894b5c;
   --sidebar-accent-foreground: #f7eee5;
   --sidebar-border: #a65f70;
-  --sidebar-ring: #DDAEAD;
+  --sidebar-ring: #ddaead;
 }
 
 .dark {
@@ -112,31 +113,31 @@ body {
   --card-foreground: #f7eee5;
   --popover: #3e2029;
   --popover-foreground: #f7eee5;
-  --primary: #DDAEAD;
+  --primary: #ddaead;
   --primary-foreground: #28151a;
   --secondary: #713b4b;
   --secondary-foreground: #f7eee5;
   --muted: #351c23;
-  --muted-foreground: #DDAEAD;
+  --muted-foreground: #ddaead;
   --accent: #713b4b;
   --accent-foreground: #f7eee5;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: #DDAEAD2E;
-  --input: #DDAEAD42;
-  --ring: #DDAEAD;
-  --chart-1: #DDAEAD;
+  --border: #ddaead2e;
+  --input: #ddaead42;
+  --ring: #ddaead;
+  --chart-1: #ddaead;
   --chart-2: #b67c87;
   --chart-3: #a07a81;
   --chart-4: #a65f70;
   --chart-5: #f7eee5;
   --sidebar: #713b4b;
   --sidebar-foreground: #f7eee5;
-  --sidebar-primary: #DDAEAD;
+  --sidebar-primary: #ddaead;
   --sidebar-primary-foreground: #492631;
   --sidebar-accent: #894b5c;
   --sidebar-accent-foreground: #f7eee5;
   --sidebar-border: #a65f70;
-  --sidebar-ring: #DDAEAD;
+  --sidebar-ring: #ddaead;
 }
 
 @layer base {
@@ -157,7 +158,7 @@ body {
     @apply font-heading;
   }
   ::selection {
-    background: #DDAEAD;
+    background: #ddaead;
     color: #492631;
   }
 }

@@ -33,18 +33,18 @@ describe('Attendance (e2e)', () => {
   });
 
   async function auditRowsFor(entityId: string) {
-    const { PrismaService } = await import(
-      '../src/database/prisma.service.js'
-    );
-    return app.get(PrismaService).db.orm.public.AuditLog.where({
-      entityId,
-    }).all();
+    const { PrismaService } = await import('../src/database/prisma.service.js');
+    return app
+      .get(PrismaService)
+      .db.orm.public.AuditLog.where({
+        entityId,
+      })
+      .all();
   }
 
   async function getAttendanceService() {
-    const { AttendanceService } = await import(
-      '../src/modules/attendance/attendance.service.js'
-    );
+    const { AttendanceService } =
+      await import('../src/modules/attendance/attendance.service.js');
     return app.get(AttendanceService);
   }
 
@@ -134,6 +134,13 @@ describe('Attendance (e2e)', () => {
   it('scenario 3: double-tap with same key replays identically, one punch', async () => {
     clock.set('2026-01-06T01:00:00Z'); // Tue 09:00 Manila
     const first = await punch(empA1, 'clock-in', 'dup-1').expect(200);
+    // /current reports the open session and its day.
+    const current = await http()
+      .get('/api/v1/attendance/current')
+      .set(bearer(empA1))
+      .expect(200);
+    expect(current.body.openPunch.id).toBe(first.body.punch.id);
+    expect(current.body.day.workDate).toBe('2026-01-06');
     const second = await punch(empA1, 'clock-in', 'dup-1').expect(200);
     expect(second.body.punch.id).toBe(first.body.punch.id);
     const list = await http()
@@ -155,6 +162,13 @@ describe('Attendance (e2e)', () => {
     const strayOut = await punch(empA1, 'clock-out', 'dup-out-2');
     expect(strayOut.status).toBe(409);
     expect(strayOut.body.code).toBe('NO_OPEN_SESSION');
+    // After clock-out /current has no open session but keeps the day.
+    const closed = await http()
+      .get('/api/v1/attendance/current')
+      .set(bearer(empA1))
+      .expect(200);
+    expect(closed.body.openPunch).toBeNull();
+    expect(closed.body.day.workDate).toBe('2026-01-06');
   });
 
   it('scenario 7: scope — manager sees reports, strangers get 404', async () => {
@@ -305,9 +319,7 @@ describe('Attendance (e2e)', () => {
   });
 
   it('locked-period seam: writes into a locked period are rejected', async () => {
-    const { PrismaService } = await import(
-      '../src/database/prisma.service.js'
-    );
+    const { PrismaService } = await import('../src/database/prisma.service.js');
     await app.get(PrismaService).db.orm.public.PayPeriod.create({
       startDate: '2026-02-02',
       endDate: '2026-02-27',

@@ -3,10 +3,12 @@ import request from 'supertest';
 import {
   createTestApp,
   loginAs,
+  refreshCookieHeader,
+  refreshTokenFromSetCookie,
   seedPeople,
   TEST_PASSWORD,
+  type LoginTokens,
   type SeededPeople,
-  type TokenPairBody,
 } from './helpers/create-test-app.js';
 
 /**
@@ -22,13 +24,15 @@ import {
 describe('Auth (e2e)', () => {
   let app: NestNodeApplication;
   let people: SeededPeople;
-  let hrTokens: TokenPairBody;
-  let empTokens: TokenPairBody;
+  let hrTokens: LoginTokens;
+  let empTokens: LoginTokens;
   let wrongPasswordBody: { code?: string; message?: string };
 
   const http = () => request(app.getHttpServer());
   const refresh = (refreshToken: string) =>
-    http().post('/api/v1/auth/refresh').send({ refreshToken });
+    http()
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', refreshCookieHeader(refreshToken));
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -41,14 +45,23 @@ describe('Auth (e2e)', () => {
     await app.close();
   }, 60_000);
 
-  it('login returns a Bearer token pair with the employee profile', () => {
+  it('login returns a Bearer access token in the body and the refresh token as an httpOnly cookie', () => {
     expect(hrTokens.tokenType).toBe('Bearer');
     expect(hrTokens.expiresIn).toBe(900); // JWT_ACCESS_TTL default 15m
     expect(hrTokens.accessToken).toEqual(expect.any(String));
     expect(hrTokens.accessToken.length).toBeGreaterThan(0);
+    // The refresh token travels only in the cookie, never in the body.
+    expect(hrTokens.body).not.toHaveProperty('refreshToken');
     expect(hrTokens.refreshToken).toEqual(expect.any(String));
     expect(hrTokens.refreshToken.length).toBeGreaterThan(0);
     expect(hrTokens.accessToken).not.toBe(hrTokens.refreshToken);
+    const cookie = (hrTokens.setCookie ?? []).join('\n');
+    expect(cookie).toContain('refreshToken=');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('Path=/api/v1/auth');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).toContain('Max-Age=604800'); // JWT_REFRESH_TTL default 7d
+    expect(cookie).not.toContain('Secure'); // test env is not production
     expect(hrTokens.employee).toEqual({
       id: people.users.hr.id,
       email: people.users.hr.email,
@@ -103,34 +116,49 @@ describe('Auth (e2e)', () => {
     expect(res.body.message).toBe(wrongPasswordBody.message);
   }, 30_000);
 
-  it('logout with a garbage token still answers ok (idempotent)', async () => {
+  it('refresh without a cookie is 401 INVALID_REFRESH_TOKEN', async () => {
+    const res = await http().post('/api/v1/auth/refresh').expect(401);
+    expect(res.body.code).toBe('INVALID_REFRESH_TOKEN');
+  });
+
+  it('logout with a garbage token still answers ok (idempotent) and clears the cookie', async () => {
     const res = await http()
       .post('/api/v1/auth/logout')
-      .send({ refreshToken: 'garbage-token' })
+      .set('Cookie', refreshCookieHeader('garbage-token'))
       .expect(200);
     expect(res.body).toEqual({ ok: true });
+    expect(res.headers['set-cookie']?.join('\n')).toContain('Max-Age=0');
   });
 
   it('refresh rotates: the old refresh token is spent, reuse revokes the family', async () => {
     const rotated = await refresh(empTokens.refreshToken).expect(200);
-    expect(rotated.body.refreshToken).not.toBe(empTokens.refreshToken);
+    const rotatedToken = refreshTokenFromSetCookie(
+      rotated.headers['set-cookie'],
+    );
+    expect(rotatedToken).toEqual(expect.any(String));
+    expect(rotatedToken).not.toBe(empTokens.refreshToken);
     expect(rotated.body.accessToken).toEqual(expect.any(String));
+    expect(rotated.body).not.toHaveProperty('refreshToken');
 
     const reused = await refresh(empTokens.refreshToken).expect(401);
     expect(reused.body.code).toBe('REFRESH_TOKEN_REUSED');
 
     // Family revoked on reuse: the freshly rotated token is dead too.
-    const familyRevoked = await refresh(rotated.body.refreshToken).expect(401);
+    const familyRevoked = await refresh(rotatedToken!).expect(401);
     expect(familyRevoked.body.code).toBe('REFRESH_TOKEN_REUSED');
   });
 
   it('logout revokes the refresh token', async () => {
     const rotated = await refresh(hrTokens.refreshToken).expect(200);
+    const rotatedToken = refreshTokenFromSetCookie(
+      rotated.headers['set-cookie'],
+    );
+    expect(rotatedToken).toEqual(expect.any(String));
     await http()
       .post('/api/v1/auth/logout')
-      .send({ refreshToken: rotated.body.refreshToken })
+      .set('Cookie', refreshCookieHeader(rotatedToken!))
       .expect(200);
-    const res = await refresh(rotated.body.refreshToken).expect(401);
+    const res = await refresh(rotatedToken!).expect(401);
     expect(res.body.code).toBe('REFRESH_TOKEN_REUSED');
   });
 

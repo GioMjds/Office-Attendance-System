@@ -19,6 +19,10 @@ Scope: `api/src/common/decorators/` - reusable custom decorators.
 - `@UserAgent()` (`user-agent.decorator.ts`): param decorator returning the
   trimmed first `user-agent` header value, or `undefined`. Used in
   `inquiries.controller.ts`.
+- `@Cookie('name')` (`cookie.decorator.ts`): param decorator returning the
+  named cookie's value, or `undefined`. Reads `req.cookies` when
+  cookie-parser ran, else parses the raw `Cookie` header, so it never
+  throws. Used by `auth.controller.ts` for the httpOnly refresh cookie.
 
 `@CurrentActor()` (`current-actor.decorator.ts`) returns the JWT strategy's
 `req.user` as `AuthenticatedActor` (`{ employeeId, role }` from

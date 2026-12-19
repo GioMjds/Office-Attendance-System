@@ -83,7 +83,13 @@ export const clockResponseSchema = z.object({
   day: attendanceDayResponseSchema,
 });
 
+export const currentResponseSchema = z.object({
+  openPunch: punchResponseSchema.nullable(),
+  day: attendanceDayResponseSchema.nullable(),
+});
+
 export type ClockPunchInput = z.infer<typeof clockPunchSchema>;
 export type AdjustmentInput = z.infer<typeof adjustmentSchema>;
 export type ListDaysQuery = z.infer<typeof listDaysQuerySchema>;
 export type ListPunchesQuery = z.infer<typeof listPunchesQuerySchema>;
+export type CurrentAttendance = z.infer<typeof currentResponseSchema>;

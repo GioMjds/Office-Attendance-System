@@ -107,7 +107,7 @@ Guarantees and caveats:
 
 ## 8. Security architecture
 
-Authentication: JWT access token carrying only `employeeId` and `role`. Team membership is never put in the token. The refresh token is a JWT signed with a separate secret (unique `jti` per issuance) whose SHA-256 hash is stored server-side; rotation revokes the old row, and reuse of a spent token revokes the employee's whole token family. `JwtAuthGuard`'s strategy reloads the employee from the database on every request and rejects deactivated accounts immediately, so deactivation — and role changes — take effect without waiting for token expiry.
+Authentication: JWT access token carrying only `employeeId` and `role`. Team membership is never put in the token. The refresh token is a JWT signed with a separate secret (unique `jti` per issuance) whose SHA-256 hash is stored server-side; rotation revokes the old row, and reuse of a spent token revokes the employee's whole token family. Transport: the refresh token lives only in an httpOnly cookie scoped to `/api/v1/auth` (`SameSite=Lax`, `Secure` in production) and never in a response body, so frontend code cannot read it; the access token stays a Bearer header held in memory by the client. `JwtAuthGuard`'s strategy reloads the employee from the database on every request and rejects deactivated accounts immediately, so deactivation — and role changes — take effect without waiting for token expiry.
 
 Authorization, four layers:
 

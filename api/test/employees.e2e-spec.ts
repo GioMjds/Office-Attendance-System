@@ -3,7 +3,9 @@ import request from 'supertest';
 import {
   createTestApp,
   loginAs,
+  refreshCookieHeader,
   seedPeople,
+  type LoginTokens,
   type SeededPeople,
   type TokenPairBody,
 } from './helpers/create-test-app.js';
@@ -23,7 +25,7 @@ describe('Employees (e2e)', () => {
   let people: SeededPeople;
   let hr: TokenPairBody;
   let mgrA: TokenPairBody;
-  let empA1: TokenPairBody;
+  let empA1: LoginTokens;
   let payroll: TokenPairBody;
   let createdId: string;
 
@@ -286,7 +288,7 @@ describe('Employees (e2e)', () => {
 
     const refreshRes = await http()
       .post('/api/v1/auth/refresh')
-      .send({ refreshToken: empA1.refreshToken })
+      .set('Cookie', refreshCookieHeader(empA1.refreshToken))
       .expect(401);
     expect(refreshRes.body.code).toBe('REFRESH_TOKEN_REUSED');
 
