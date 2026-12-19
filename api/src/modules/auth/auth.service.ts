@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import argon2 from 'argon2';
@@ -36,7 +36,6 @@ type TokenEmployee = {
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
   private dummyHash: Promise<string> | undefined;
 
   constructor(
@@ -129,8 +128,7 @@ export class AuthService {
 
   async logout(input: RefreshInput): Promise<{ ok: true }> {
     try {
-      const payload = await this.verifyRefresh(input.refreshToken);
-      void payload;
+      await this.verifyRefresh(input.refreshToken);
       const row = await this.prisma.db.orm.public.RefreshToken.where({
         tokenHash: hashToken(input.refreshToken),
       }).first();

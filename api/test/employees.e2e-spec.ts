@@ -303,4 +303,31 @@ describe('Employees (e2e)', () => {
     expect(back.body.status).toBe('active');
     expect(createdId).toEqual(expect.any(String));
   });
+
+  it('HR cannot create a super_admin (403 SUPER_ADMIN_ROLE_REQUIRED)', async () => {
+    const res = await http()
+      .post('/api/v1/employees')
+      .set(bearer(hr))
+      .send({
+        email: 'wannabe-admin@test.local',
+        password: 'CreatedPass123!',
+        employeeNo: 'WANNABE-1',
+        firstName: 'Wannabe',
+        lastName: 'Admin',
+        role: 'super_admin',
+        hireDate: '2026-01-05',
+        officeId: people.officeId,
+      })
+      .expect(403);
+    expect(res.body.code).toBe('SUPER_ADMIN_ROLE_REQUIRED');
+  });
+
+  it('HR cannot promote an employee to super_admin (403)', async () => {
+    const res = await http()
+      .patch(`/api/v1/employees/${people.users.empA2.id}`)
+      .set(bearer(hr))
+      .send({ role: 'super_admin' })
+      .expect(403);
+    expect(res.body.code).toBe('SUPER_ADMIN_ROLE_REQUIRED');
+  });
 });

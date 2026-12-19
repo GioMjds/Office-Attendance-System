@@ -1,4 +1,10 @@
-export const ROLES = ['employee', 'manager', 'hr', 'payroll'] as const;
+export const ROLES = [
+  'employee',
+  'manager',
+  'hr',
+  'payroll',
+  'super_admin',
+] as const;
 export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = [
@@ -26,18 +32,18 @@ export interface AuthenticatedActor {
   role: Role;
 }
 
-const EMPLOYEE_PERMISSIONS: readonly Permission[] = [
+const EMPLOYEE_PERMISSIONS = [
   'attendance:punch',
   'attendance:read', // scope: self
   'leave:request',
   'leave:read', // scope: self
   'leave:cancel', // scope: own requests
   'employees:read', // scope: self
-];
+] satisfies readonly Permission[];
 
 const MANAGER_PERMISSIONS: readonly Permission[] = [
   ...EMPLOYEE_PERMISSIONS,
-  'leave:approve', // scope: direct reports, checked again at decision time (BR-9)
+  'leave:approve',
 ];
 
 // Permission says WHAT you may do. ScopeService decides TO WHOM (self / team / all).
@@ -46,6 +52,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
     employee: new Set(EMPLOYEE_PERMISSIONS),
     manager: new Set(MANAGER_PERMISSIONS),
     hr: new Set(PERMISSIONS), // HR holds every permission
+    super_admin: new Set(PERMISSIONS), // god role today; the dynamic-RBAC module differentiates it from HR
     payroll: new Set<Permission>([
       'attendance:read', // scope: locked periods only
       'employees:read', // scope: basic fields only
@@ -59,6 +66,6 @@ export function hasAllPermissions(
   required: readonly Permission[],
 ): boolean {
   const granted = ROLE_PERMISSIONS[role];
-  if (!granted) return false; // unknown role (for example a stale token): fail closed
+  if (!granted) return false;
   return required.every((permission) => granted.has(permission));
 }

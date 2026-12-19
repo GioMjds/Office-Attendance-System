@@ -151,6 +151,13 @@ export class EmployeesService {
   }
 
   async createEmployee(actor: AuthenticatedActor, input: CreateEmployeeInput) {
+    // HR holds employees:manage, but only a super admin may mint another one.
+    if (input.role === 'super_admin' && actor.role !== 'super_admin')
+      throw new DomainException(
+        'SUPER_ADMIN_ROLE_REQUIRED',
+        'Only a super admin can grant the super_admin role.',
+        HttpStatus.FORBIDDEN,
+      );
     await this.officeOrThrow(input.officeId);
     if (input.departmentId) {
       const dept = await this.prisma.db.orm.public.Department.first({
@@ -223,6 +230,18 @@ export class EmployeesService {
           .first();
         if (!before)
           throw notFound('EMPLOYEE_NOT_FOUND', 'Employee not found.');
+        // Granting or revoking super_admin is reserved to super admins.
+        if (
+          input.role !== undefined &&
+          input.role !== before.role &&
+          (input.role === 'super_admin' || before.role === 'super_admin') &&
+          actor.role !== 'super_admin'
+        )
+          throw new DomainException(
+            'SUPER_ADMIN_ROLE_REQUIRED',
+            'Only a super admin can grant or revoke the super_admin role.',
+            HttpStatus.FORBIDDEN,
+          );
 
         const effectiveOfficeId = input.officeId ?? before.officeId;
         if (input.officeId) await this.officeOrThrowTx(tx, input.officeId);

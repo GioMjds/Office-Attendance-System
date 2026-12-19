@@ -7,11 +7,18 @@ import { SchedulesModule } from '../schedules/schedules.module.js';
 import { PunchService } from './punch.service.js';
 import { NightlyService } from './nightly.service.js';
 import { ClockService } from '../../common/time/clock.service.js';
+import { LeaveEventsListener } from './leave-events.listener.js';
 
 @Module({
   imports: [AccessModule, AuditModule, SchedulesModule],
   controllers: [AttendanceController],
-  providers: [AttendanceService, PunchService, NightlyService, ClockService],
+  providers: [
+    AttendanceService,
+    PunchService,
+    NightlyService,
+    ClockService,
+    LeaveEventsListener,
+  ],
   exports: [AttendanceService],
 })
 export class AttendanceModule {}

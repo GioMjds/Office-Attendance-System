@@ -11,10 +11,11 @@ types {
 
 enum Role {
   @@type("pg/text@1")
-  EMPLOYEE = "employee"
-  MANAGER  = "manager"
-  HR       = "hr"
-  PAYROLL  = "payroll"
+  EMPLOYEE       = "employee"
+  MANAGER        = "manager"
+  HR             = "hr"
+  PAYROLL        = "payroll"
+  SUPER_ADMIN    = "super_admin"
 }
 
 enum EmployeeStatus {
@@ -263,13 +264,13 @@ model AttendanceDay {
 }
 
 model LeaveType {
-  id              Uuid               @id @onCreate(uuid(7))
-  name            Name               @unique
-  paid            Boolean            @default(true)
-  annualAllowance Int                @default(0) @map("annual_allowance") // full days (half-days are post-MVP)
-  active          Boolean            @default(true)
-  createdAt       temporal.CreatedAt @map("created_at")
-  updatedAt       temporal.UpdatedAt @map("updated_at")
+  id                Uuid               @id @onCreate(uuid(7))
+  name              Name               @unique
+  isPaid            Boolean            @default(true)
+  annualAllowance   Int                @default(0) @map("annual_allowance") // full days (half-days are post-MVP)
+  active            Boolean            @default(true)
+  createdAt         temporal.CreatedAt @map("created_at")
+  updatedAt         temporal.UpdatedAt @map("updated_at")
 
   requests LeaveRequest[]
   ledger   LeaveLedger[]
@@ -298,6 +299,7 @@ model LeaveRequest {
   leaveType LeaveType     @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
   ledger    LeaveLedger[]
 
+  @@index([employeeId, startDate, endDate])
   @@index([employeeId, status])
   @@index([startDate, endDate])
   @@index([status])

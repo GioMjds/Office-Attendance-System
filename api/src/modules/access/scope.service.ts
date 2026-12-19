@@ -23,6 +23,7 @@ export class ScopeService {
   forActor(actor: AuthenticatedActor): Scope {
     switch (actor.role) {
       case 'hr':
+      case 'super_admin':
         return { kind: 'all', actorId: actor.employeeId };
       case 'manager':
         return { kind: 'team', actorId: actor.employeeId };
@@ -30,7 +31,6 @@ export class ScopeService {
       case 'payroll':
         return { kind: 'self', actorId: actor.employeeId };
       default:
-        // Unknown role (for example a stale token): fail closed to `self`.
         return { kind: 'self', actorId: actor.employeeId };
     }
   }

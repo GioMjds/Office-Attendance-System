@@ -11,14 +11,16 @@
 - Work is test-first for domain code and test-alongside for everything else.
 - **Stack deviation (accepted in M1, see `docs/adr/ADR-002-prisma-postgres.md`):** Prisma 8 contract-first + PostgreSQL replaces TypeORM; Bun + `@nestjs/platform-node` replaces npm/Express; Vitest replaces Jest; Zod `StandardSchemaValidationPipe` replaces class-validator `ValidationPipe`. Milestone steps below read against these equivalents (e.g. "migration" = edit contract + `contract:emit` + `db:init`).
 
-## Current status (updated 2026-12-18)
+## Current status (updated 2026-12-19)
 
-- **Done: M0, M1, M2, M3.** M2 shipped as `feat(m2): added auth, employees management, and audit skeleton`, followed by `test(m2): added tests and seed, moved departments to its own module`.
+- **Done: M0, M1, M2, M3, M4.** M2 shipped as `feat(m2): added auth, employees management, and audit skeleton`, followed by `test(m2): added tests and seed, moved departments to its own module`.
 - **Implemented and verified:** Argon2 login with rotating refresh tokens (reuse revokes the token family), JWT strategy that reloads the employee and rejects deactivated accounts immediately, HR CRUD for employees/offices/departments (departments in their own module; offices still served by `EmployeesModule` — same move pending), manager-cycle validation, deactivate-instead-of-delete, scoped reads (self/team/all, out-of-scope reads return 404), audit rows for employee create/role/manager/status changes (written in the same transaction), seed script (`bun run seed`: Head Office + Administration/Operations + HR admin), and CI running lint/unit/e2e/build against Postgres.
 - **Test evidence at M2 close:** 56 unit tests + 28 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`).
 - **M3 implemented and verified:** schedules module (shift templates, assignments with per-employee lock + full no-overlap rule, holidays, attendance read API), attendance module (pure calculator + shift window, punch service with in-transaction recompute and idempotent replay, open-session rules, HR adjustments audited in-tx, nightly reconciliation cron, scoped reads, locked-period seam), fake clock in the e2e harness, and the extended seed (default day shift + demo employee + assignments, all idempotent). Shared error factories and edge schemas now live once in `common/errors` and `common/schemas`.
 - **Test evidence at M3 close:** 79 unit tests + 45 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`).
-- **Next to implement: M4 — Leave** (section 7). `leave` and `periods` are still empty stubs; the audit read endpoint lands in M5.
+- **M4 implemented and verified:** leave module (leave types HR CRUD, self-service requests, manager/HR/super_admin decide evaluated at decision time, cancel with reversal restoring balance, balance = ledger sum with per-type breakdown, yearly allowance grant + daily-midnight cron, `on_leave` attendance seam via post-commit events/listener, extended seed). Contract corrections landed first (`LeaveRequest` dates as `Date`, duplicate `LeaveType.defaultAllowance` removed, `LeaveType.isPaid` added), emitted and applied to both dev and test DBs. The `SUPER_ADMIN` role was also wired minimally before M4 (all permissions + `all` scope, seeded `admin@oas.local`, only a super admin may grant/revoke it; dynamic RBAC deferred to a future module).
+- **Test evidence at M4 close:** 96 unit tests + 64 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`); `bun run seed` run twice is idempotent.
+- **Next to implement: M5 — Pay periods, export, audit endpoints** (section 8). `periods` is still an empty stub; the audit read endpoint lands in M5. **End-of-M4 decision point reached:** the frontend framework choice is still to record (even if "defer").
 
 ## 2. Timeline at a glance
 
@@ -28,7 +30,7 @@
 | **M1** ✅ | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
 | **M2** ✅ | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
 | **M3** ✅ | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
-| **M4**    | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
+| **M4** ✅ | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
 | **M5**    | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
 | **M6**    | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
 | **Gate**  | MVP exit review, go/no-go for Phase 2        | Fri Jan 29              | —          |
@@ -223,6 +225,17 @@ Steps:
 **Decision point (end of M4):** choose the frontend framework.
 
 **Done when:** the full leave lifecycle works, balances match the ledger, approved leave shows as `on_leave` in attendance, and out-of-scope decisions are rejected.
+
+**Status: ✅ Done (2026-12-19).** Full leave lifecycle verified by e2e (scenarios 5, 6, 8, 9 including manager transfer while pending, approve-time balance recheck, concurrent approve-vs-cancel ending in one consistent state, yearly grant idempotency). Implementation notes that differ from / clarify the literal steps above:
+
+- The contract already defined all three models — no new migration for leave itself. Pre-coding contract corrections: `LeaveRequest.startDate/endDate` as `Date` (not `DateTime`), removed duplicate unused `LeaveType.defaultAllowance`, added `LeaveType.isPaid`. Emitted (`contract:emit`) and applied via `db:init` to both dev and test DBs (additive ops: `isPaid` column, widened role check including `SUPER_ADMIN`, leave-request index; the superseded narrower role check was dropped manually on both DBs because `db:init` is additive-only).
+- Requests are self-service only (actor = requester, no create-on-behalf). `reason` is mandatory for the `employee` role, optional for manager/HR/super_admin self-requests.
+- Decide eligibility is evaluated **at decision time** against the requester's *current* manager, or HR/super_admin (either may decide any employee); self-approval is rejected for everyone including HR/super_admin (BR-8). Ineligible decider → `403 FORBIDDEN_LEAVE_DECISION`; out-of-scope reads → `404` (existence hidden).
+- Approve re-checks the balance **inside** the transaction (a pending request does not reserve balance — two pendings can both pass at request time, only the first approval deducts); status + ledger + audit commit atomically under employee-row → request-row lock order. Cancelling a pending request writes no ledger entry and emits no event; cancelling approved leave before its start writes a reversal entry (balance restored immediately) and emits `leave.cancelled`; cancelling approved leave that already started → `422 CANCELLATION_OUT_OF_SCOPE`.
+- Attendance seam: `isOnLeave` is resolved inside `recomputeDay` by querying approved `LeaveRequest` rows (calculator precedence holiday > on_leave unchanged, e2e-verified). The `leave.approved`/`leave.cancelled` listener recomputes only due days (≤ office-local today, locked days skipped); future days materialize via nightly reconciliation or punches.
+- Yearly grant: daily-midnight cron plus `POST /leave/grants/yearly`, idempotent per (employee, type, year) via a pre-check backed by the contract's partial-unique grant-once index (full allowance regardless of hire date in MVP). The seed grants Vacation (15) + Sick Leave (10) current-year accruals to the HR admin and demo employee.
+- `SUPER_ADMIN` was wired minimally before M4 (see Current status): all permissions + `all` scope, seeded `admin@oas.local`, grant/revoke restricted to super admins (`403 SUPER_ADMIN_ROLE_REQUIRED`). Dynamic role/permission management (custom roles, per-role permission sets, last-super-admin protection) is deferred to a future RBAC module — not M4 scope.
+- **Decision point (end of M4) still open:** the frontend framework choice is not yet recorded — record it (even if "defer") before or alongside the M4 commit.
 
 ---
 

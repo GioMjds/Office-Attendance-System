@@ -57,14 +57,9 @@ import { OvertimeModule } from './modules/overtime/overtime.module.js';
     CorrectionsModule,
     NotificationsModule,
     OvertimeModule,
-
-    // Feature modules below
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    // JwtAuthGuard runs before PermissionsGuard: the JWT strategy populates
-    // request.user, which PermissionsGuard then authorizes. @Public()
-    // routes (login/refresh/logout, health) bypass it.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

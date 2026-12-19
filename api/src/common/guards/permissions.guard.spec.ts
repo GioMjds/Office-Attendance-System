@@ -80,6 +80,17 @@ describe('PermissionsGuard', () => {
     }
   });
 
+  it('allows super_admin on any declared permission', () => {
+    const superAdmin: AuthenticatedActor = {
+      employeeId: 'adm-1',
+      role: 'super_admin',
+    };
+    const guard = makeGuard({
+      permissions: ['employees:manage', 'period:export', 'audit:read'],
+    });
+    expect(guard.canActivate(makeContext(superAdmin))).toBe(true);
+  });
+
   it('allows an actor holding every required permission (AND semantics)', () => {
     const guard = makeGuard({
       permissions: ['attendance:read', 'leave:read'],

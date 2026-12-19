@@ -32,6 +32,7 @@ import {
   PunchRow,
 } from './attendance.types.js';
 import { isVisible, mapDay, mapPunch } from './attendance.utils.js';
+import { toDateOnly } from '../../common/utils/date-only.js';
 
 @Injectable()
 export class AttendanceService {
@@ -86,6 +87,7 @@ export class AttendanceService {
     }
 
     const isHoliday = await this.schedules.isHoliday(officeId, workDate, tx);
+    const isOnLeave = await this.hasApprovedLeave(tx, employeeId, workDate);
 
     const result = calculateAttendanceDay({
       punches: punches.map((p) => ({
@@ -101,7 +103,7 @@ export class AttendanceService {
       },
       workDate,
       isHoliday,
-      isOnLeave: false,
+      isOnLeave,
       now: this.clock.now(),
       cutoffMinutes: this.cutoffMinutes(),
     });
@@ -272,5 +274,19 @@ export class AttendanceService {
       managerId: scope.actorId,
     }).all();
     return [scope.actorId, ...reports.map((r) => r.id)];
+  }
+
+  private async hasApprovedLeave(
+    tx: DbTransaction,
+    employeeId: string,
+    workDate: string,
+  ): Promise<boolean> {
+    const rows = await tx.orm.public.LeaveRequest.where({ employeeId }).all();
+    return rows.some(
+      (r) =>
+        r.status === 'approved' &&
+        toDateOnly(r.startDate) <= workDate &&
+        workDate <= toDateOnly(r.endDate),
+    );
   }
 }

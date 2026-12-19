@@ -214,6 +214,10 @@
               {
                 "name": "PAYROLL",
                 "value": "payroll"
+              },
+              {
+                "name": "SUPER_ADMIN",
+                "value": "super_admin"
               }
             ]
           }
@@ -1507,6 +1511,13 @@
                   "kind": "scalar"
                 }
               },
+              "isPaid": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -1515,13 +1526,6 @@
                   "typeParams": {
                     "length": 120
                   }
-                }
-              },
-              "paid": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/bool@1",
-                  "kind": "scalar"
                 }
               },
               "updatedAt": {
@@ -1581,11 +1585,11 @@
                 "id": {
                   "column": "id"
                 },
+                "isPaid": {
+                  "column": "isPaid"
+                },
                 "name": {
                   "column": "name"
-                },
-                "paid": {
-                  "column": "paid"
                 },
                 "updatedAt": {
                   "column": "updated_at"
@@ -2775,8 +2779,8 @@
                   "prefix": "employee_manager_not_self"
                 },
                 {
-                  "expression": "\"role\" IN ('employee', 'manager', 'hr', 'payroll')",
-                  "name": "employee_role_check_e880e17d",
+                  "expression": "\"role\" IN ('employee', 'manager', 'hr', 'payroll', 'super_admin')",
+                  "name": "employee_role_check_98b0db20",
                   "prefix": "employee_role_check"
                 },
                 {
@@ -3470,6 +3474,16 @@
                 {
                   "columns": [
                     "employee_id",
+                    "start_date",
+                    "end_date"
+                  ],
+                  "name": "leave_request_employee_id_start_date_end_date_idx_3a3e52fb",
+                  "prefix": "leave_request_employee_id_start_date_end_date_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "employee_id",
                     "status"
                   ],
                   "name": "leave_request_employee_id_status_idx_fbbcd5ac",
@@ -3549,15 +3563,7 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
-                "name": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 120
-                  }
-                },
-                "paid": {
+                "isPaid": {
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
                   "default": {
@@ -3565,6 +3571,14 @@
                     "value": true
                   },
                   "nullable": false
+                },
+                "name": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 120
+                  }
                 },
                 "updated_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -4434,7 +4448,8 @@
                 "employee",
                 "manager",
                 "hr",
-                "payroll"
+                "payroll",
+                "super_admin"
               ]
             }
           }
@@ -4443,7 +4458,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3112ec7e59eae11399fd8ad3766a6c3826ec8d985b77ae8972780b3bdcaea19f"
+    "storageHash": "7ee9ed2fc47ba3f9de0b58aa4bfbc5d22d60e382940c13c890fc16ebd32e6f0f"
   },
   "execution": {
     "executionHash": "80afaa89fb3d9dab8f231ee423d98012f6959eaa64a5f4b7cd70f7bebdeea9f4",

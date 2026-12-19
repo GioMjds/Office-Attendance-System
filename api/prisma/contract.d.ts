@@ -19,7 +19,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3112ec7e59eae11399fd8ad3766a6c3826ec8d985b77ae8972780b3bdcaea19f'>;
+  StorageHashBase<'7ee9ed2fc47ba3f9de0b58aa4bfbc5d22d60e382940c13c890fc16ebd32e6f0f'>;
 export type ExecutionHash =
   ExecutionHashBase<'80afaa89fb3d9dab8f231ee423d98012f6959eaa64a5f4b7cd70f7bebdeea9f4'>;
 export type ProfileHash =
@@ -297,8 +297,8 @@ type FieldTypeOverrides = {
       };
       readonly Employee: {
         readonly role: {
-          readonly output: 'employee' | 'manager' | 'hr' | 'payroll';
-          readonly input: 'employee' | 'manager' | 'hr' | 'payroll';
+          readonly output: 'employee' | 'manager' | 'hr' | 'payroll' | 'super_admin';
+          readonly input: 'employee' | 'manager' | 'hr' | 'payroll' | 'super_admin';
         };
         readonly status: {
           readonly output: 'active' | 'inactive';
@@ -359,8 +359,8 @@ type ColumnTypeOverrides = {
     };
     readonly employee: {
       readonly role: {
-        readonly output: 'employee' | 'manager' | 'hr' | 'payroll';
-        readonly input: 'employee' | 'manager' | 'hr' | 'payroll';
+        readonly output: 'employee' | 'manager' | 'hr' | 'payroll' | 'super_admin';
+        readonly input: 'employee' | 'manager' | 'hr' | 'payroll' | 'super_admin';
       };
       readonly status: {
         readonly output: 'active' | 'inactive';
@@ -542,8 +542,8 @@ export namespace Models {
     annualAllowance: FieldOutputTypes['public']['LeaveType']['annualAllowance'];
     createdAt: FieldOutputTypes['public']['LeaveType']['createdAt'];
     id: FieldOutputTypes['public']['LeaveType']['id'];
+    isPaid: FieldOutputTypes['public']['LeaveType']['isPaid'];
     name: FieldOutputTypes['public']['LeaveType']['name'];
-    paid: FieldOutputTypes['public']['LeaveType']['paid'];
     updatedAt: FieldOutputTypes['public']['LeaveType']['updatedAt'];
     ledger: public_LeaveLedger[];
     requests: public_LeaveRequest[];
@@ -1414,6 +1414,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'leave_request_employee_id_start_date_end_date_idx_3a3e52fb';
+                  readonly prefix: 'leave_request_employee_id_start_date_end_date_idx';
+                  readonly columns: readonly ['employee_id', 'start_date', 'end_date'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'leave_request_employee_id_status_idx_fbbcd5ac';
                   readonly prefix: 'leave_request_employee_id_status_idx';
                   readonly columns: readonly ['employee_id', 'status'];
@@ -1512,14 +1518,7 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly name: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 120 };
-                  readonly many: false;
-                };
-                readonly paid: {
+                readonly isPaid: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
                   readonly nullable: false;
@@ -1527,6 +1526,13 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', true>;
                   };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 120 };
                   readonly many: false;
                 };
                 readonly updated_at: {
@@ -2095,7 +2101,7 @@ type ContractBase = Omit<
             };
             readonly Role: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['employee', 'manager', 'hr', 'payroll'];
+              readonly values: readonly ['employee', 'manager', 'hr', 'payroll', 'super_admin'];
             };
           };
           readonly valueObject: {
@@ -3033,6 +3039,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly isPaid: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: {
@@ -3040,10 +3050,6 @@ type ContractBase = Omit<
                   readonly codecId: 'sql/varchar@1';
                   readonly typeParams: { readonly length: 120 };
                 };
-              };
-              readonly paid: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;
@@ -3086,8 +3092,8 @@ type ContractBase = Omit<
                 readonly annualAllowance: { readonly column: 'annual_allowance' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly id: { readonly column: 'id' };
+                readonly isPaid: { readonly column: 'isPaid' };
                 readonly name: { readonly column: 'name' };
-                readonly paid: { readonly column: 'paid' };
                 readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
@@ -3660,6 +3666,7 @@ type ContractBase = Omit<
               { readonly name: 'MANAGER'; readonly value: 'manager' },
               { readonly name: 'HR'; readonly value: 'hr' },
               { readonly name: 'PAYROLL'; readonly value: 'payroll' },
+              { readonly name: 'SUPER_ADMIN'; readonly value: 'super_admin' },
             ];
           };
         };
@@ -3707,6 +3714,7 @@ type ContractBase = Omit<
             { readonly name: 'MANAGER'; readonly value: 'manager' },
             { readonly name: 'HR'; readonly value: 'hr' },
             { readonly name: 'PAYROLL'; readonly value: 'payroll' },
+            { readonly name: 'SUPER_ADMIN'; readonly value: 'super_admin' },
           ];
         };
       };
