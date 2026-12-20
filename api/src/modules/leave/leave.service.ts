@@ -373,6 +373,11 @@ export class LeaveService {
           'This request has already been decided.',
         );
       }
+      await this.assertLeaveRangeNotInLockedPeriod(
+        tx,
+        toDateOnly(request.startDate),
+        toDateOnly(request.endDate),
+      );
 
       if (input.decision === 'reject') {
         const updated = required(
@@ -492,6 +497,11 @@ export class LeaveService {
           'This request cannot be cancelled.',
         );
       }
+      await this.assertLeaveRangeNotInLockedPeriod(
+        tx,
+        toDateOnly(request.startDate),
+        toDateOnly(request.endDate),
+      );
 
       const wasApproved = request.status === 'approved';
       if (wasApproved) {
@@ -640,6 +650,33 @@ export class LeaveService {
       managerId: scope.actorId,
     }).all();
     return [scope.actorId, ...reports.map((r) => r.id)];
+  }
+
+  /**
+   * A leave range that overlaps a locked/exported pay period can no longer
+   * be decided or cancelled: the exported numbers must not move (409
+   * PERIOD_LOCKED). Uses the stored request dates, never caller input.
+   */
+  private async assertLeaveRangeNotInLockedPeriod(
+    tx: DbTransaction,
+    startDate: string,
+    endDate: string,
+  ): Promise<void> {
+    const periods = await tx.orm.public.PayPeriod.all();
+    const hit = periods.some(
+      (p) =>
+        (p.status === 'locked' || p.status === 'exported') &&
+        leaveRangesOverlap(
+          { startDate, endDate },
+          { startDate: p.startDate, endDate: p.endDate },
+        ),
+    );
+    if (hit) {
+      throw conflict(
+        'PERIOD_LOCKED',
+        'This leave falls in a locked or exported pay period.',
+      );
+    }
   }
 
   private async emitQuiet(event: string, payload: unknown) {

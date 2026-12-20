@@ -13,6 +13,7 @@ import type {
   LeaveCancelledPayload,
 } from '../leave/leave.events.js';
 import { AttendanceService } from './attendance.service.js';
+import { isDateInLockedPeriod, assertWorkDateUnlocked } from './domain/period-guards.js';
 
 @Injectable()
 export class LeaveEventsListener {
@@ -73,6 +74,8 @@ export class LeaveEventsListener {
             workDate,
           }).first();
           if (day?.locked) return;
+          const periods = await tx.orm.public.PayPeriod.all();
+          if (isDateInLockedPeriod(workDate, periods)) return;
           await this.attendance.recomputeDay(
             tx,
             employee.id,

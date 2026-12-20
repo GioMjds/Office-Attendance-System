@@ -8,6 +8,7 @@ import { PunchService } from './punch.service.js';
 import { NightlyService } from './nightly.service.js';
 import { ClockService } from '../../common/time/clock.service.js';
 import { LeaveEventsListener } from './leave-events.listener.js';
+import { PeriodEventsListener } from './period-events.listener.js';
 
 @Module({
   imports: [AccessModule, AuditModule, SchedulesModule],
@@ -18,6 +19,7 @@ import { LeaveEventsListener } from './leave-events.listener.js';
     NightlyService,
     ClockService,
     LeaveEventsListener,
+    PeriodEventsListener,
   ],
   exports: [AttendanceService],
 })

@@ -19,6 +19,7 @@ import {
 import { AttendanceService } from './attendance.service.js';
 import type { AdjustmentInput, ClockPunchInput } from './attendance.schema.js';
 import { mapDay, mapPunch } from './attendance.utils.js';
+import { assertWorkDateUnlocked } from './domain/period-guards.js';
 import {
   conflict,
   notFound,
@@ -53,7 +54,7 @@ export class PunchService {
         office.timezone,
         now,
       );
-      await this.assertNotLocked(tx, employeeId, resolvedWorkDate);
+      await assertWorkDateUnlocked(tx, employeeId, resolvedWorkDate);
 
       const latest = await this.latestPunch(tx, employeeId);
       if (latest?.type === 'in')
@@ -104,7 +105,7 @@ export class PunchService {
           'Clock-out cannot precede clock-in.',
         );
 
-      await this.assertNotLocked(tx, employeeId, resolvedWorkDate);
+      await assertWorkDateUnlocked(tx, employeeId, resolvedWorkDate);
       const schedule = await this.schedules.resolveSchedule(
         employeeId,
         resolvedWorkDate,
@@ -157,7 +158,7 @@ export class PunchService {
           'No shift assignment covers this date for the employee.',
         );
 
-      await this.assertNotLocked(tx, targetId, wd);
+      await assertWorkDateUnlocked(tx, targetId, wd);
       const punch = await tx.orm.public.Punch.create({
         employeeId: targetId,
         type: input.type,
@@ -229,28 +230,6 @@ export class PunchService {
       .orderBy((p) => p.occurredAt.desc())
       .orderBy((p) => p.createdAt.desc())
       .first();
-  }
-
-  private async assertNotLocked(
-    tx: DbTransaction,
-    employeeId: string,
-    workDate: string,
-  ) {
-    const day = await tx.orm.public.AttendanceDay.where({
-      employeeId,
-      workDate,
-    }).first();
-    if (day?.locked)
-      throw conflict('DAY_LOCKED', 'Attendance for this date is locked.');
-    const periods = await tx.orm.public.PayPeriod.all();
-    const hit = periods.find(
-      (pp) =>
-        (pp.status === 'locked' || pp.status === 'exported') &&
-        pp.startDate <= workDate &&
-        pp.endDate >= workDate,
-    );
-    if (hit)
-      throw conflict('DAY_LOCKED', 'Attendance for this date is locked.');
   }
 
   private async resolveForClockIn(

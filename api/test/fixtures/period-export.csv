@@ -1,0 +1,3 @@
+employee_no,employee_name,scheduled_days,present,late,absent,leave_sick_leave,leave_vacation,worked_hours
+EMP-A1,Test EMP-A1,0,1,1,1,0,2,15.50
+EMP-A2,Test EMP-A2,0,1,0,0,1,0,8.00

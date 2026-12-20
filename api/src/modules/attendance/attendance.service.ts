@@ -22,6 +22,7 @@ import {
   type ResolvedSchedule,
 } from '../schedules/schedules.service.js';
 import { calculateAttendanceDay } from './domain/attendance-calculator.js';
+import { isDateInLockedPeriod } from './domain/period-guards.js';
 import { shiftWindow } from './domain/shift-window.js';
 import {
   currentResponseSchema,
@@ -173,6 +174,8 @@ export class AttendanceService {
               workDate,
             }).first();
             if (day?.locked) return;
+            const periods = await tx.orm.public.PayPeriod.all();
+            if (isDateInLockedPeriod(workDate, periods)) return;
             await this.recomputeDay(tx, employeeId, workDate, schedule);
             processed++;
           });
@@ -183,14 +186,6 @@ export class AttendanceService {
     return processed;
   }
 
-  /**
-   * The actor's open session (latest punch is an `in`) and the attendance
-   * day it belongs to. With no open session, the day is resolved the same
-   * way clock-in resolves it — today's candidate schedule, falling back to
-   * yesterday's for the overnight tail — via the shared `workDate()` mapping.
-   * Read-only: never creates a day, so both fields are null before the
-   * first punch of the day.
-   */
   async getCurrent(actor: AuthenticatedActor) {
     const employeeId = actor.employeeId;
     const latest = await this.prisma.db.orm.public.Punch.where({ employeeId })
