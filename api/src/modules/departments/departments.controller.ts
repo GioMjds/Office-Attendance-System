@@ -20,7 +20,12 @@ import {
   type ListDepartmentsQuery,
   type UpdateDepartmentInput,
 } from './departments.schema.js';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCommonErrors } from '../../common/swagger/api-common-errors.decorator.js';
 
+@ApiTags('departments')
+@ApiBearerAuth('access-token')
+@ApiCommonErrors(400, 401, 403, 404, 409)
 @Controller('departments')
 export class DepartmentsController {
   constructor(private readonly departments: DepartmentsService) {}

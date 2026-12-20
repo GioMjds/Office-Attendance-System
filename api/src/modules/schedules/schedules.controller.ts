@@ -32,7 +32,12 @@ import {
   type UpdateHolidayInput,
   type UpdateShiftTemplateInput,
 } from './schedules.schema.js';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCommonErrors } from '../../common/swagger/api-common-errors.decorator.js';
 
+@ApiTags('schedules')
+@ApiBearerAuth('access-token')
+@ApiCommonErrors(400, 401, 403, 404, 409, 422)
 @Controller('schedules')
 export class SchedulesController {
   constructor(private readonly schedules: SchedulesService) {}

@@ -9,6 +9,7 @@ import { NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import request from 'supertest';
 import argon2 from 'argon2';
 import cookieParser from 'cookie-parser';
+import { createHmac } from 'node:crypto';
 import { assertTestDatabaseUrl, resetTestDatabase } from './test-database.js';
 import { ClockService } from '../../src/common/time/clock.service.js';
 
@@ -43,6 +44,7 @@ export function createFakeClock(initialIso: string): FakeClock {
 
 export async function createTestApp(
   clock?: FakeClock,
+  options?: { relaxThrottler?: boolean },
 ): Promise<NestNodeApplication> {
   const testUrl =
     process.env['TEST_DATABASE_URL'] ??
@@ -58,6 +60,15 @@ export async function createTestApp(
   const { AppModule } = await import('../../src/app.module.js');
   const builder = Test.createTestingModule({ imports: [AppModule] });
   if (clock) builder.overrideProvider(ClockService).useValue(clock);
+  // Bulk-fixture suites (full-month scenario punches one route hundreds of
+  // times) raise the default throttler limit via its options token
+  // ('THROTTLER:MODULE_OPTIONS'); per-route @Throttle limits (login) still
+  // apply, and every other suite runs under production limits. Note:
+  // overrideGuard cannot intercept the APP_GUARD-registered ThrottlerGuard.
+  if (options?.relaxThrottler)
+    builder
+      .overrideProvider('THROTTLER:MODULE_OPTIONS')
+      .useValue([{ ttl: 60_000, limit: 1_000_000 }]);
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestNodeApplication>(
     new NodeAdapter(),
@@ -87,7 +98,7 @@ export interface SeededPeople {
   deptAId: string;
   deptBId: string;
   users: Record<
-    'hr' | 'mgrA' | 'mgrB' | 'empA1' | 'empA2' | 'empB1' | 'payroll',
+    'hr' | 'mgrA' | 'mgrB' | 'empA1' | 'empA2' | 'empB1' | 'payroll' | 'super',
     SeededPerson
   >;
 }
@@ -121,7 +132,7 @@ export async function seedPeople(
   const mk = async (
     email: string,
     employeeNo: string,
-    role: 'hr' | 'manager' | 'employee' | 'payroll',
+    role: 'hr' | 'super_admin' | 'manager' | 'employee' | 'payroll',
     managerId: string | null,
   ) =>
     db.orm.public.Employee.create({
@@ -145,6 +156,12 @@ export async function seedPeople(
   const empA2 = await mk('emp-a2@test.local', 'EMP-A2', 'employee', mgrA.id);
   const empB1 = await mk('emp-b1@test.local', 'EMP-B1', 'employee', mgrB.id);
   const payroll = await mk('payroll@test.local', 'PAY-1', 'payroll', null);
+  const superAdmin = await mk(
+    'super@test.local',
+    'SUPER-1',
+    'super_admin',
+    null,
+  );
 
   const pack = (u: SeededPerson): SeededPerson => ({
     id: u.id,
@@ -162,6 +179,7 @@ export async function seedPeople(
       empA2: pack(empA2),
       empB1: pack(empB1),
       payroll: pack(payroll),
+      super: pack(superAdmin),
     },
   };
 }
@@ -189,6 +207,51 @@ export interface LoginTokens extends TokenPairBody {
   body: TokenPairBody;
   refreshToken: string;
   setCookie: string[] | undefined;
+}
+
+function base64UrlJson(value: unknown): string {
+  return Buffer.from(JSON.stringify(value), 'utf-8').toString('base64url');
+}
+
+/**
+ * Mint a real access token for a seeded employee without spending the
+ * 5/min login throttle (suites needing >5 actors cannot loginAs everyone).
+ * The JWT strategy reloads the employee from the database on every request
+ * and only requires `sub` + `type: 'access'`, so a correctly signed token
+ * is indistinguishable from a login-issued one. Call after createTestApp()
+ * (it sets JWT_ACCESS_SECRET).
+ */
+export function mintAccessToken(
+  employeeId: string,
+  role: string,
+): TokenPairBody {
+  const secret =
+    process.env['JWT_ACCESS_SECRET'] ??
+    'test-access-secret-for-ci-min-32-chars';
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlJson({ alg: 'HS256', typ: 'JWT' });
+  const payload = base64UrlJson({
+    sub: employeeId,
+    role,
+    type: 'access',
+    iat: now,
+    exp: now + 3600,
+  });
+  const signature = createHmac('sha256', secret)
+    .update(`${header}.${payload}`)
+    .digest('base64url');
+  return {
+    accessToken: `${header}.${payload}.${signature}`,
+    tokenType: 'Bearer',
+    expiresIn: 3600,
+    employee: {
+      id: employeeId,
+      email: '',
+      firstName: '',
+      lastName: '',
+      role,
+    },
+  };
 }
 
 /** Extract the refreshToken value from Set-Cookie header(s), if present. */

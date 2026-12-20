@@ -7,7 +7,9 @@ import {
 } from '@nestjs/terminus';
 import { Public } from '../common/decorators/public.decorator.js';
 import { DatabaseHealthIndicator } from './database.health-indicator.js';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('health')
 @Public()
 @SkipThrottle()
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
@@ -18,12 +20,16 @@ export class HealthController {
     private readonly database: DatabaseHealthIndicator,
   ) {}
 
+  @ApiOperation({ summary: 'Liveness probe (no dependency checks)' })
   @Get('live')
   @HealthCheck()
   live() {
     return this.health.check([]);
   }
 
+  @ApiOperation({
+    summary: 'Readiness probe (storage + database ping)',
+  })
   @Get('ready')
   @HealthCheck()
   ready() {

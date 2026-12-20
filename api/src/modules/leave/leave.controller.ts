@@ -33,7 +33,12 @@ import {
   type ListLeaveTypesQuery,
   type UpdateLeaveTypeInput,
 } from './leave.schema.js';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCommonErrors } from '../../common/swagger/api-common-errors.decorator.js';
 
+@ApiTags('leave')
+@ApiBearerAuth('access-token')
+@ApiCommonErrors(400, 401, 403, 404, 409, 422)
 @Controller('leave')
 export class LeaveController {
   constructor(
@@ -109,6 +114,11 @@ export class LeaveController {
     return this.leave.getRequest(actor, id);
   }
 
+  @ApiOperation({
+    summary: 'Approve or reject a leave request (decision-time eligibility)',
+    description:
+      'Only the requester’s current manager, HR, or super_admin may decide — never the requester (403 FORBIDDEN_LEAVE_DECISION). Approval re-checks the ledger balance inside the transaction.',
+  })
   @Patch('requests/:id/decide')
   @RequirePermission('leave:approve')
   @HttpCode(HttpStatus.OK)
@@ -120,6 +130,11 @@ export class LeaveController {
     return this.leave.decide(actor, id, body);
   }
 
+  @ApiOperation({
+    summary: 'Cancel a leave request (owner, or HR/super_admin)',
+    description:
+      'Cancelling approved future leave writes a reversing ledger entry that restores the balance immediately. Locked-period ranges reject with 409 PERIOD_LOCKED.',
+  })
   @Post('requests/:id/cancel')
   @RequirePermission('leave:cancel')
   @HttpCode(HttpStatus.OK)

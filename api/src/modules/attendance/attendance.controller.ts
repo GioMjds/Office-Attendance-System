@@ -25,7 +25,12 @@ import {
 } from './attendance.schema.js';
 import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import { isoDateSchema } from '../../common/schemas/iso-date.schema.js';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCommonErrors } from '../../common/swagger/api-common-errors.decorator.js';
 
+@ApiTags('attendance')
+@ApiBearerAuth('access-token')
+@ApiCommonErrors(400, 401, 403, 404, 409, 422)
 @Controller('attendance')
 export class AttendanceController {
   constructor(
@@ -33,6 +38,11 @@ export class AttendanceController {
     private readonly punches: PunchService,
   ) {}
 
+  @ApiOperation({
+    summary: 'Clock in now (server time); idempotent per idempotencyKey',
+    description:
+      'Rejects a second open session (409 OPEN_SESSION_EXISTS) and writes into locked periods (409 DAY_LOCKED).',
+  })
   @Post('clock-in')
   @RequirePermission('attendance:punch')
   @HttpCode(HttpStatus.OK)
@@ -43,6 +53,11 @@ export class AttendanceController {
     return this.punches.clockIn(actor, body);
   }
 
+  @ApiOperation({
+    summary: 'Clock out now, closing the open session',
+    description:
+      'Rejects without an open session (409 NO_OPEN_SESSION). The work date follows the clock-in, including overnight shifts.',
+  })
   @Post('clock-out')
   @RequirePermission('attendance:punch')
   @HttpCode(HttpStatus.OK)
@@ -53,6 +68,11 @@ export class AttendanceController {
     return this.punches.clockOut(actor, body);
   }
 
+  @ApiOperation({
+    summary: 'HR adjustment punch (audited, reason required)',
+    description:
+      'Adds an immutable punch with source=adjustment and recomputes the day. Locked days reject with 409 DAY_LOCKED.',
+  })
   @Post('adjustments')
   @RequirePermission('attendance:adjust')
   @HttpCode(HttpStatus.CREATED)

@@ -21,7 +21,12 @@ import {
 } from './periods.schema.js';
 import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import { NodeResponse } from '@nestjs/platform-node';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCommonErrors } from '../../common/swagger/api-common-errors.decorator.js';
 
+@ApiTags('periods')
+@ApiBearerAuth('access-token')
+@ApiCommonErrors(400, 401, 403, 404, 409, 422)
 @Controller('periods')
 export class PeriodsController {
   constructor(private readonly periods: PeriodsService) {}
@@ -56,6 +61,11 @@ export class PeriodsController {
     return this.periods.get(actor, id);
   }
 
+  @ApiOperation({
+    summary: 'Lock a pay period',
+    description:
+      'Rejects with 409 PERIOD_HAS_BLOCKERS listing every blocker (incomplete_day, pending_leave, open_session) when the month is not clean.',
+  })
   @Post(':id/lock')
   @RequirePermission('period:lock')
   @HttpCode(HttpStatus.OK)
@@ -76,6 +86,11 @@ export class PeriodsController {
     return this.periods.unlock(actor, id);
   }
 
+  @ApiOperation({
+    summary: 'Export a locked period as CSV (first export marks it EXPORTED)',
+    description:
+      'Payroll sees locked/exported periods only; OPEN reads for payroll answer 404. Re-exporting renders identical bytes.',
+  })
   @Post(':id/export')
   @RequirePermission('period:export')
   @HttpCode(HttpStatus.OK)

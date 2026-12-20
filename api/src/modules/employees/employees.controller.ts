@@ -22,7 +22,12 @@ import {
   type ListEmployeesQuery,
   type UpdateEmployeeInput,
 } from './employees.schema.js';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCommonErrors } from '../../common/swagger/api-common-errors.decorator.js';
 
+@ApiTags('employees')
+@ApiBearerAuth('access-token')
+@ApiCommonErrors(400, 401, 403, 404, 409, 422)
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}

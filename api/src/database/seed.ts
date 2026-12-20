@@ -2,10 +2,12 @@ import argon2 from 'argon2';
 import { db } from '../../prisma/db.js';
 
 /**
- * Dev seed: one office (+ timezone), two departments, one HR admin, one super admin,
- * the default day shift, and one demo employee with assignments.
- * Idempotent — re-running only fills gaps, never duplicates or resets rows
- * that already exist. Run with `bun run seed`.
+ * Dev seed: the demo company — one office (+ timezone), two departments,
+ * an HR admin, a super admin, a payroll user, two managers, ten employees
+ * (EMP-001…EMP-010) on a day shift and an overnight shift, leave types
+ * with current-year grants. Idempotent — re-running only fills gaps,
+ * never duplicates or resets rows that already exist. Run with
+ * `bun run seed`. All demo accounts share SEED_ADMIN_PASSWORD.
  *
  * Overrides (env): SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD (dev only — change
  * before any shared use), SEED_OFFICE_TIMEZONE.
@@ -29,6 +31,44 @@ const ARGON_OPTIONS = {
   timeCost: 2,
   parallelism: 1,
 } as const;
+
+interface DemoEmployeeDef {
+  email: string;
+  employeeNo: string;
+  firstName: string;
+  lastName: string;
+  role: 'manager' | 'employee' | 'payroll';
+  managerId: string | null;
+  departmentId: string | null;
+  nightShift?: boolean;
+}
+
+/** Find-or-create one demo account; returns its id (existing rows untouched). */
+async function ensureEmployee(
+  def: DemoEmployeeDef,
+  passwordHash: string,
+  officeId: string,
+): Promise<string> {
+  const existing = await db.orm.public.Employee.where((e) =>
+    e.email.eq(def.email),
+  ).first();
+  if (existing) return existing.id;
+  const created = await db.orm.public.Employee.create({
+    email: def.email,
+    passwordHash,
+    employeeNo: def.employeeNo,
+    firstName: def.firstName,
+    lastName: def.lastName,
+    role: def.role,
+    status: 'active',
+    hireDate: '2026-01-05',
+    officeId,
+    departmentId: def.departmentId,
+    managerId: def.managerId,
+  });
+  console.log(`Seeded ${def.role} ${def.email} (${def.employeeNo}).`);
+  return created.id;
+}
 
 async function ensureAssignment(
   employeeId: string,
@@ -137,7 +177,85 @@ async function main(): Promise<void> {
       active: true,
     }));
 
-  // Demo employee reporting to the HR admin.
+  // Overnight shift (22:00–06:00 Manila wall-clock, Mon–Fri, 10m grace).
+  const nightTemplateName = 'Night (22:00-06:00)';
+  const nightTemplate =
+    (await db.orm.public.ShiftTemplate.where({ name: nightTemplateName }).first()) ??
+    (await db.orm.public.ShiftTemplate.create({
+      name: nightTemplateName,
+      startTime: '22:00',
+      endTime: '06:00',
+      crossesMidnight: true,
+      graceMinutes: 10,
+      breakMinutes: 0,
+      workingDays: [1, 2, 3, 4, 5],
+      active: true,
+    }));
+
+  // Demo company: payroll, two managers, and employees EMP-002…EMP-010
+  // (EMP-001 is the original demo employee below). All share the demo
+  // password; one argon2 hash is reused for every created account.
+  const operationsId = departmentIds.get('Operations') ?? null;
+  const adminDeptId = departmentIds.get('Administration') ?? null;
+  const demoPasswordHash = await argon2.hash(ADMIN_PASSWORD, ARGON_OPTIONS);
+
+  await ensureEmployee(
+    {
+      email: 'payroll@oas.local',
+      employeeNo: 'PAY-001',
+      firstName: 'Paula',
+      lastName: 'Lim',
+      role: 'payroll',
+      managerId: null,
+      departmentId: adminDeptId,
+    },
+    demoPasswordHash,
+    office.id,
+  );
+  const managerAId = await ensureEmployee(
+    {
+      email: 'maya@oas.local',
+      employeeNo: 'MGR-001',
+      firstName: 'Maya',
+      lastName: 'Santos',
+      role: 'manager',
+      managerId: adminId,
+      departmentId: operationsId,
+    },
+    demoPasswordHash,
+    office.id,
+  );
+  const managerBId = await ensureEmployee(
+    {
+      email: 'marco@oas.local',
+      employeeNo: 'MGR-002',
+      firstName: 'Marco',
+      lastName: 'Dela Cruz',
+      role: 'manager',
+      managerId: adminId,
+      departmentId: operationsId,
+    },
+    demoPasswordHash,
+    office.id,
+  );
+
+  const demoEmployeeDefs: DemoEmployeeDef[] = [
+    { email: 'emp002@oas.local', employeeNo: 'EMP-002', firstName: 'Ben', lastName: 'Aquino', role: 'employee', managerId: managerAId, departmentId: operationsId },
+    { email: 'emp003@oas.local', employeeNo: 'EMP-003', firstName: 'Cora', lastName: 'Diaz', role: 'employee', managerId: managerAId, departmentId: operationsId },
+    { email: 'emp004@oas.local', employeeNo: 'EMP-004', firstName: 'Dan', lastName: 'Flores', role: 'employee', managerId: managerAId, departmentId: operationsId },
+    { email: 'emp005@oas.local', employeeNo: 'EMP-005', firstName: 'Eva', lastName: 'Garcia', role: 'employee', managerId: managerAId, departmentId: operationsId },
+    { email: 'emp006@oas.local', employeeNo: 'EMP-006', firstName: 'Finn', lastName: 'Hernandez', role: 'employee', managerId: managerBId, departmentId: operationsId },
+    { email: 'emp007@oas.local', employeeNo: 'EMP-007', firstName: 'Gia', lastName: 'Mendoza', role: 'employee', managerId: managerBId, departmentId: operationsId },
+    { email: 'emp008@oas.local', employeeNo: 'EMP-008', firstName: 'Hugo', lastName: 'Navarro', role: 'employee', managerId: managerBId, departmentId: operationsId },
+    { email: 'emp009@oas.local', employeeNo: 'EMP-009', firstName: 'Ivy', lastName: 'Ocampo', role: 'employee', managerId: managerBId, departmentId: operationsId, nightShift: true },
+    { email: 'emp010@oas.local', employeeNo: 'EMP-010', firstName: 'Jay', lastName: 'Pascual', role: 'employee', managerId: managerBId, departmentId: operationsId, nightShift: true },
+  ];
+  const demoEmployeeIds: string[] = [];
+  for (const def of demoEmployeeDefs) {
+    demoEmployeeIds.push(await ensureEmployee(def, demoPasswordHash, office.id));
+  }
+
+  // Demo employee (EMP-001) reporting to manager A.
   const existingDemo = await db.orm.public.Employee.where((e) =>
     e.email.eq(DEMO_EMAIL),
   ).first();
@@ -154,7 +272,7 @@ async function main(): Promise<void> {
       hireDate: '2026-01-05',
       officeId: office.id,
       departmentId: departmentIds.get('Operations') ?? null,
-      managerId: adminId,
+      managerId: managerAId,
     });
     demoId = demo.id;
     console.log(`Seeded demo employee ${DEMO_EMAIL}.`);
@@ -170,11 +288,18 @@ async function main(): Promise<void> {
     { name: 'Sick Leave', annualAllowance: 10, isPaid: true },
   ];
   const grantYear = 2026;
+  const grantEmployeeIds = [
+    adminId,
+    managerAId,
+    managerBId,
+    demoId,
+    ...demoEmployeeIds,
+  ];
   for (const def of leaveTypeDefs) {
     const leaveType =
       (await db.orm.public.LeaveType.where({ name: def.name }).first()) ??
       (await db.orm.public.LeaveType.create({ ...def, active: true }));
-    for (const employeeId of [adminId, demoId]) {
+    for (const employeeId of grantEmployeeIds) {
       const existing = await db.orm.public.LeaveLedger.where({
         employeeId,
         leaveTypeId: leaveType.id,
@@ -200,7 +325,16 @@ async function main(): Promise<void> {
 
   await ensureAssignment(adminId, template.id);
   await ensureAssignment(superAdminId, template.id);
+  await ensureAssignment(managerAId, template.id);
+  await ensureAssignment(managerBId, template.id);
   await ensureAssignment(demoId, template.id);
+  for (const [index, employeeId] of demoEmployeeIds.entries()) {
+    const def = demoEmployeeDefs[index];
+    await ensureAssignment(
+      employeeId,
+      def?.nightShift ? nightTemplate.id : template.id,
+    );
+  }
   console.log('Seed assignments ensured.');
 }
 
