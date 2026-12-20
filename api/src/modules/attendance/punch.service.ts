@@ -25,7 +25,6 @@ import {
   notFound,
   unprocessable,
 } from '../../common/errors/domain.exception.js';
-import { leaveRangesOverlap } from '../leave/domain/leave-range-overlap.js';
 
 @Injectable()
 export class PunchService {

@@ -13,7 +13,7 @@ import type {
   LeaveCancelledPayload,
 } from '../leave/leave.events.js';
 import { AttendanceService } from './attendance.service.js';
-import { isDateInLockedPeriod, assertWorkDateUnlocked } from './domain/period-guards.js';
+import { isDateInLockedPeriod } from './domain/period-guards.js';
 
 @Injectable()
 export class LeaveEventsListener {
