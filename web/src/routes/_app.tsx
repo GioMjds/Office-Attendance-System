@@ -7,6 +7,7 @@ import {
 import type { Permission } from '@/api/types';
 import { useAuth } from '@/auth/use-auth';
 import { Button } from '@/components/ui/button';
+import { roleLabel } from '@/lib/labels';
 import { hasPermission } from '@/lib/permissions';
 
 export const Route = createFileRoute('/_app')({
@@ -31,7 +32,9 @@ interface NavItem {
     | '/admin/employees'
     | '/admin/offices'
     | '/admin/schedules'
-    | '/admin/leave-types';
+    | '/admin/leave-types'
+    | '/admin/periods'
+    | '/admin/audit';
   permission?: Permission;
 }
 
@@ -56,6 +59,12 @@ const NAV_ITEMS: readonly NavItem[] = [
     to: '/admin/leave-types',
     permission: 'leave-policy:manage',
   },
+  {
+    label: 'Pay periods',
+    to: '/admin/periods',
+    permission: 'period:export',
+  },
+  { label: 'Audit log', to: '/admin/audit', permission: 'audit:read' },
 ];
 
 function AppLayout() {
@@ -97,7 +106,7 @@ function AppLayout() {
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted-foreground">
             {employee ? `${employee.firstName} ${employee.lastName}` : ''}
-            {employee ? ` · ${employee.role}` : ''}
+            {employee ? ` · ${roleLabel(employee.role)}` : ''}
           </span>
           <Button variant="outline" size="sm" onClick={handleLogout}>
             Sign out

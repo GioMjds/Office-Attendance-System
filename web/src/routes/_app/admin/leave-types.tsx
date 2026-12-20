@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import z from 'zod';
 import { leaveApi } from '@/api/services/leave';
 import type { LeaveType } from '@/api/types';
 import { Badge } from '@/components/badge';
@@ -11,6 +13,25 @@ import { Table, Td, Th } from '@/components/table';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
+
+const leaveTypeSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required.'),
+  annualAllowance: z.number().min(0, 'Must be zero or more days.'),
+  isPaid: z.boolean(),
+  active: z.boolean(),
+});
+
+type LeaveTypeFormValues = z.infer<typeof leaveTypeSchema>;
+
+const grantYearSchema = z.object({
+  year: z
+    .number()
+    .int('Enter a whole year.')
+    .min(2000, 'Year must be 2000 or later.')
+    .max(2100, 'Year must be 2100 or earlier.'),
+});
+
+type GrantYearValues = z.infer<typeof grantYearSchema>;
 
 export const Route = createFileRoute('/_app/admin/leave-types')({
   beforeLoad: ({ context }) => {
@@ -25,7 +46,6 @@ export const Route = createFileRoute('/_app/admin/leave-types')({
 function LeaveTypesAdminPage() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<LeaveType | 'new' | null>(null);
-  const [grantYear, setGrantYear] = useState(() => new Date().getFullYear());
 
   const typesQuery = useQuery({
     queryKey: ['leave', 'types'],
@@ -33,26 +53,17 @@ function LeaveTypesAdminPage() {
   });
 
   const save = useMutation({
-    mutationFn: (vars: {
-      id?: string;
-      name: string;
-      annualAllowance: number;
-      isPaid: boolean;
-      active: boolean;
-    }) =>
-      vars.id
-        ? leaveApi.updateType(vars.id, {
-            name: vars.name,
-            annualAllowance: vars.annualAllowance,
-            isPaid: vars.isPaid,
-            active: vars.active,
-          })
-        : leaveApi.createType({
-            name: vars.name,
-            annualAllowance: vars.annualAllowance,
-            isPaid: vars.isPaid,
-            active: vars.active,
-          }),
+    mutationFn: (vars: LeaveTypeFormValues & { id?: string }) => {
+      const input = {
+        name: vars.name,
+        annualAllowance: vars.annualAllowance,
+        isPaid: vars.isPaid,
+        active: vars.active,
+      };
+      return vars.id
+        ? leaveApi.updateType(vars.id, input)
+        : leaveApi.createType(input);
+    },
     onSuccess: () => {
       setForm(null);
       void queryClient.invalidateQueries({ queryKey: ['leave'] });
@@ -65,21 +76,12 @@ function LeaveTypesAdminPage() {
       void queryClient.invalidateQueries({ queryKey: ['leave'] }),
   });
 
-  const type = form === 'new' || form === null ? undefined : form;
+  const grantYearForm = useForm<GrantYearValues>({
+    resolver: zodResolver(grantYearSchema),
+    defaultValues: { year: new Date().getFullYear() },
+  });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const name = String(data.get('name') ?? '').trim();
-    if (!name) return;
-    save.mutate({
-      id: type?.id,
-      name,
-      annualAllowance: Number(data.get('annualAllowance') ?? 0),
-      isPaid: data.get('isPaid') === 'on',
-      active: data.get('active') === 'on',
-    });
-  };
+  const type = form === 'new' || form === null ? undefined : form;
 
   return (
     <section className="flex flex-col gap-6">
@@ -97,23 +99,30 @@ function LeaveTypesAdminPage() {
           employee for the year. Existing grants are skipped.
         </p>
         <div className="mt-3 flex items-end gap-2">
-          <Field label="Year" htmlFor="grantYear" className="w-28">
-            <Input
-              id="grantYear"
-              type="number"
-              min={2000}
-              max={2100}
-              value={grantYear}
-              onChange={(event) => setGrantYear(Number(event.target.value))}
-            />
-          </Field>
-          <Button
-            size="sm"
-            disabled={grant.isPending}
-            onClick={() => grant.mutate(grantYear)}
+          <form
+            onSubmit={grantYearForm.handleSubmit(({ year }) =>
+              grant.mutate(year),
+            )}
+            className="flex items-end gap-2"
           >
-            {grant.isPending ? 'Granting…' : 'Grant allowances'}
-          </Button>
+            <Field
+              label="Year"
+              htmlFor="grantYear"
+              className="w-28"
+              error={grantYearForm.formState.errors.year?.message}
+            >
+              <Input
+                id="grantYear"
+                type="number"
+                min={2000}
+                max={2100}
+                {...grantYearForm.register('year', { valueAsNumber: true })}
+              />
+            </Field>
+            <Button type="submit" size="sm" disabled={grant.isPending}>
+              {grant.isPending ? 'Granting…' : 'Grant allowances'}
+            </Button>
+          </form>
         </div>
         {grant.data && (
           <p className="mt-3 text-xs">
@@ -142,58 +151,7 @@ function LeaveTypesAdminPage() {
             title={type ? `Edit ${type.name}` : 'New leave type'}
             onClose={() => setForm(null)}
           >
-            <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name" htmlFor="leaveTypeName">
-                <Input
-                  id="leaveTypeName"
-                  name="name"
-                  defaultValue={type?.name}
-                  required
-                />
-              </Field>
-              <Field
-                label="Annual allowance"
-                htmlFor="annualAllowance"
-                hint="Days granted per year."
-              >
-                <Input
-                  id="annualAllowance"
-                  name="annualAllowance"
-                  type="number"
-                  min={0}
-                  defaultValue={type?.annualAllowance ?? 0}
-                />
-              </Field>
-              <div className="flex items-center gap-4 sm:col-span-2">
-                <label className="flex items-center gap-1.5 text-xs">
-                  <input
-                    type="checkbox"
-                    name="isPaid"
-                    defaultChecked={type?.isPaid ?? true}
-                  />
-                  Paid
-                </label>
-                <label className="flex items-center gap-1.5 text-xs">
-                  <input
-                    type="checkbox"
-                    name="active"
-                    defaultChecked={type?.active ?? true}
-                  />
-                  Active
-                </label>
-              </div>
-
-              {save.error != null && (
-                <p className="text-xs text-destructive sm:col-span-2">
-                  {errorMessage(save.error)}
-                </p>
-              )}
-              <div className="sm:col-span-2">
-                <Button type="submit" disabled={save.isPending}>
-                  {save.isPending ? 'Saving…' : 'Save leave type'}
-                </Button>
-              </div>
-            </form>
+            <LeaveTypeForm type={type} save={save} />
           </FormPanel>
         )}
 
@@ -227,12 +185,12 @@ function LeaveTypesAdminPage() {
                   </Td>
                   <Td>
                     <Badge tone={item.isPaid ? 'positive' : 'neutral'}>
-                      {item.isPaid ? 'paid' : 'unpaid'}
+                      {item.isPaid ? 'Paid' : 'Unpaid'}
                     </Badge>
                   </Td>
                   <Td>
                     <Badge tone={item.active ? 'positive' : 'neutral'}>
-                      {item.active ? 'active' : 'inactive'}
+                      {item.active ? 'Active' : 'Inactive'}
                     </Badge>
                   </Td>
                   <Td className="text-right">
@@ -251,5 +209,77 @@ function LeaveTypesAdminPage() {
         )}
       </div>
     </section>
+  );
+}
+
+function LeaveTypeForm({
+  type,
+  save,
+}: {
+  type?: LeaveType;
+  save: {
+    mutate: (vars: LeaveTypeFormValues & { id?: string }) => void;
+    isPending: boolean;
+    error: unknown;
+  };
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LeaveTypeFormValues>({
+    resolver: zodResolver(leaveTypeSchema),
+    defaultValues: {
+      name: type?.name ?? '',
+      annualAllowance: type?.annualAllowance ?? 0,
+      isPaid: type?.isPaid ?? true,
+      active: type?.active ?? true,
+    },
+  });
+
+  const onSubmit = handleSubmit((values) =>
+    save.mutate({ id: type?.id, ...values }),
+  );
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
+      <Field label="Name" htmlFor="leaveTypeName" error={errors.name?.message}>
+        <Input id="leaveTypeName" {...register('name')} />
+      </Field>
+      <Field
+        label="Annual allowance"
+        htmlFor="annualAllowance"
+        hint="Days granted per year."
+        error={errors.annualAllowance?.message}
+      >
+        <Input
+          id="annualAllowance"
+          type="number"
+          min={0}
+          {...register('annualAllowance', { valueAsNumber: true })}
+        />
+      </Field>
+      <div className="flex items-center gap-4 sm:col-span-2">
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" {...register('isPaid')} />
+          Paid
+        </label>
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" {...register('active')} />
+          Active
+        </label>
+      </div>
+
+      {save.error != null && (
+        <p className="text-xs text-destructive sm:col-span-2">
+          {errorMessage(save.error)}
+        </p>
+      )}
+      <div className="sm:col-span-2">
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save leave type'}
+        </Button>
+      </div>
+    </form>
   );
 }

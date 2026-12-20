@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
 import { employeesApi } from '@/api/services/employees';
 import { leaveApi } from '@/api/services/leave';
 import type { LeaveRequest } from '@/api/types';
@@ -111,14 +111,18 @@ function ApprovalRow({
   typeName: string;
 }) {
   const queryClient = useQueryClient();
-  const [note, setNote] = useState('');
+  const { register, getValues } = useForm<{ note: string }>({
+    defaultValues: { note: '' },
+  });
 
   const decide = useMutation({
-    mutationFn: (decision: 'approve' | 'reject') =>
-      leaveApi.decide(request.id, {
+    mutationFn: (decision: 'approve' | 'reject') => {
+      const note = getValues('note').trim();
+      return leaveApi.decide(request.id, {
         decision,
-        decisionNote: note.trim() || undefined,
-      }),
+        decisionNote: note || undefined,
+      });
+    },
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ['leave'] }),
   });
@@ -143,9 +147,8 @@ function ApprovalRow({
             aria-label={`Decision note for ${employeeName}`}
             className="h-7"
             placeholder="Decision note (optional)"
-            value={note}
             maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
+            {...register('note')}
           />
           <div className="flex gap-1">
             <Button

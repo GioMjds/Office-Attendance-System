@@ -3,16 +3,6 @@ import type { AuthenticatedActor } from '../../common/types/permissions.js';
 
 export type ScopeKind = 'self' | 'team' | 'all';
 
-/**
- * Whose data an actor may touch. Permission says WHAT an actor may do;
- * scope says TO WHOM. Repositories apply this descriptor to every read and
- * every target-specific write — the service itself never touches the
- * database (M1 design rule), so it stays unit-testable per role.
- *
- * Payroll maps to `self` here; the stricter locked-periods-only restriction
- * for payroll is applied by the periods/attendance read paths in M3/M5,
- * not by a fourth scope kind.
- */
 export interface Scope {
   readonly kind: ScopeKind;
   readonly actorId: string;

@@ -70,7 +70,8 @@ export interface ApiErrorEnvelope {
 // Attendance (api/src/modules/attendance/attendance.schema.ts)
 // ---------------------------------------------------------------------------
 
-export type PunchType = 'in' | 'out';
+export const PUNCH_TYPES = ['in', 'out'] as const;
+export type PunchType = (typeof PUNCH_TYPES)[number];
 export type PunchSource = 'web' | 'adjustment' | 'correction';
 
 export interface AttendancePunch {
@@ -288,4 +289,79 @@ export interface YearlyGrantResult {
   year: number;
   granted: number;
   skipped: number;
+}
+
+// ---------------------------------------------------------------------------
+// Periods (api/src/modules/periods/periods.schema.ts + periods.types.ts)
+// ---------------------------------------------------------------------------
+
+export const PERIOD_STATUSES = ['open', 'locked', 'exported'] as const;
+export type PeriodStatus = (typeof PERIOD_STATUSES)[number];
+
+export interface PayPeriod {
+  id: string;
+  startDate: string;
+  endDate: string;
+  status: PeriodStatus;
+  lockedAt: string | null;
+  lockedById: string | null;
+  exportedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** POST /periods/:id/lock answers with just the flipped identity + status. */
+export interface LockPeriodResponse {
+  id: string;
+  startDate: string;
+  endDate: string;
+  status: 'locked';
+}
+
+export interface PeriodExportRow {
+  employeeId: string;
+  employeeNo: string;
+  employeeName: string;
+  scheduledDays: number;
+  present: number;
+  late: number;
+  absent: number;
+  /** leaveTypeId -> approved leave days inside the period. */
+  leaveDaysByType: Record<string, number>;
+  workedMinutes: number;
+}
+
+/** GET /periods/:id/summary */
+export interface PeriodSummary {
+  rows: PeriodExportRow[];
+  leaveTypes: { id: string; name: string }[];
+}
+
+/** One entry of the `details.blockers` list on a 409 PERIOD_HAS_BLOCKERS. */
+export type PeriodBlocker =
+  | { type: 'incomplete_day'; employeeId: string; workDate: string }
+  | { type: 'open_session'; employeeId: string; workDate: string }
+  | {
+      type: 'pending_leave';
+      requestId: string;
+      employeeId: string;
+      startDate: string;
+      endDate: string;
+    };
+
+// ---------------------------------------------------------------------------
+// Audit (api/src/modules/audit/audit.schema.ts)
+// ---------------------------------------------------------------------------
+
+export type AuditSnapshot = Record<string, string | number | boolean | null>;
+
+export interface AuditLog {
+  id: string;
+  actorId: string | null;
+  action: string;
+  entity: string;
+  entityId: string;
+  before: AuditSnapshot | null;
+  after: AuditSnapshot | null;
+  at: string;
 }

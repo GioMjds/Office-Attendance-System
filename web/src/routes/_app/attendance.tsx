@@ -1,11 +1,15 @@
-import { useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { DateTime } from 'luxon';
 import z from 'zod';
 import { attendanceApi } from '@/api/services/attendance';
 import type { AdjustmentInput } from '@/api/services/attendance';
+import { PUNCH_TYPES } from '@/api/types';
+import type { PunchSource, PunchType } from '@/api/types';
 import { employeesApi } from '@/api/services/employees';
 import { useAuth } from '@/auth/use-auth';
 import { Field, Input, Select, Textarea } from '@/components/field';
@@ -20,6 +24,7 @@ import {
   formatTime,
   todayIso,
 } from '@/lib/format';
+import { punchSourceLabel, punchTypeLabel } from '@/lib/labels';
 import { hasPermission } from '@/lib/permissions';
 
 const PAGE_SIZE = 20;
@@ -206,6 +211,13 @@ function AttendancePage() {
   );
 }
 
+const filtersSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+});
+
+type FiltersValues = z.infer<typeof filtersSchema>;
+
 function Filters({
   from,
   to,
@@ -215,27 +227,30 @@ function Filters({
   to?: string;
   onChange: (next: { from?: string; to?: string }) => void;
 }) {
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const value = (name: string) => {
-      const raw = String(data.get(name) ?? '').trim();
-      return raw || undefined;
-    };
-    onChange({ from: value('from'), to: value('to') });
-  };
+  const { register, handleSubmit, reset } = useForm<FiltersValues>({
+    resolver: zodResolver(filtersSchema),
+    defaultValues: { from: from ?? '', to: to ?? '' },
+  });
+
+  // Keep the inputs in sync when the range changes via Clear/navigation.
+  useEffect(() => {
+    reset({ from: from ?? '', to: to ?? '' });
+  }, [from, to, reset]);
+
+  const onSubmit = handleSubmit(({ from: fromValue, to: toValue }) =>
+    onChange({
+      from: fromValue.trim() || undefined,
+      to: toValue.trim() || undefined,
+    }),
+  );
 
   return (
-    <form
-      key={`${from ?? ''}:${to ?? ''}`}
-      onSubmit={onSubmit}
-      className="flex flex-wrap items-end gap-3"
-    >
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
       <Field label="From" htmlFor="from" className="w-40">
-        <Input id="from" name="from" type="date" defaultValue={from} />
+        <Input id="from" type="date" {...register('from')} />
       </Field>
       <Field label="To" htmlFor="to" className="w-40">
-        <Input id="to" name="to" type="date" defaultValue={to} />
+        <Input id="to" type="date" {...register('to')} />
       </Field>
       <Button type="submit" variant="outline" size="sm">
         Filter
@@ -322,9 +337,9 @@ function PunchList({
 }: {
   punches: Array<{
     id: string;
-    type: 'in' | 'out';
+    type: PunchType;
     occurredAt: string;
-    source: string;
+    source: PunchSource;
     reason: string | null;
   }>;
 }) {
@@ -341,13 +356,13 @@ function PunchList({
       <tbody>
         {punches.map((punch) => (
           <tr key={punch.id}>
-            <Td>
-              <span className="font-mono uppercase">{punch.type}</span>
-            </Td>
+            <Td>{punchTypeLabel(punch.type)}</Td>
             <Td className="font-mono tabular-nums">
               {formatDateTime(punch.occurredAt)}
             </Td>
-            <Td className="text-muted-foreground">{punch.source}</Td>
+            <Td className="text-muted-foreground">
+              {punchSourceLabel(punch.source)}
+            </Td>
             <Td className="text-muted-foreground">{punch.reason ?? '—'}</Td>
           </tr>
         ))}
@@ -371,12 +386,41 @@ function DetailItem({
   );
 }
 
+const adjustmentSchema = z.object({
+  employeeId: z.string().min(1, 'Select an employee.'),
+  type: z.enum(['in', 'out']),
+  workDate: z.string().min(1, 'Pick a work date.'),
+  occurredAt: z
+    .string()
+    .min(1, 'Pick a date and time.')
+    .refine(
+      (value) => !Number.isNaN(new Date(value).getTime()),
+      'Enter a valid date and time.',
+    ),
+  reason: z.string().trim().min(1, 'A reason is required.').max(500),
+});
+
+type AdjustmentValues = z.infer<typeof adjustmentSchema>;
+
 function AdjustmentPanel() {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
-  const [formError, setFormError] = useState<string | null>(null);
   // Stable per intent: retrying after a failure replays the same adjustment.
   const intentKey = useRef<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<AdjustmentValues>({
+    resolver: zodResolver(adjustmentSchema),
+    defaultValues: {
+      employeeId: '',
+      type: 'in',
+      workDate: todayIso(),
+      occurredAt: DateTime.now().toFormat("yyyy-LL-dd'T'HH:mm"),
+      reason: '',
+    },
+  });
 
   const employeesQuery = useQuery({
     queryKey: ['employees', 'active'],
@@ -393,36 +437,17 @@ function AdjustmentPanel() {
     },
   });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-    const data = new FormData(event.currentTarget);
-    const employeeId = String(data.get('employeeId') ?? '');
-    const workDate = String(data.get('workDate') ?? '');
-    const occurredLocal = String(data.get('occurredAt') ?? '');
-    const reason = String(data.get('reason') ?? '').trim();
-    const type = data.get('type') === 'out' ? 'out' : 'in';
-
-    if (!employeeId || !workDate || !occurredLocal || !reason) {
-      setFormError('All fields are required.');
-      return;
-    }
-    const occurredAt = new Date(occurredLocal);
-    if (Number.isNaN(occurredAt.getTime())) {
-      setFormError('Enter a valid date and time.');
-      return;
-    }
-
+  const onSubmit = handleSubmit((values) => {
     intentKey.current ??= crypto.randomUUID();
     adjust.mutate({
-      employeeId,
-      type,
-      occurredAt: occurredAt.toISOString(),
-      workDate,
-      reason,
+      employeeId: values.employeeId,
+      type: values.type,
+      occurredAt: new Date(values.occurredAt).toISOString(),
+      workDate: values.workDate,
+      reason: values.reason,
       idempotencyKey: intentKey.current,
     });
-  };
+  });
 
   if (!open) {
     return (
@@ -442,13 +467,14 @@ function AdjustmentPanel() {
           Cancel
         </Button>
       </div>
-      <form
-        key="adjustment"
-        onSubmit={onSubmit}
-        className="mt-4 grid gap-3 sm:grid-cols-2"
-      >
-        <Field label="Employee" htmlFor="employeeId" className="sm:col-span-2">
-          <Select id="employeeId" name="employeeId" defaultValue="">
+      <form onSubmit={onSubmit} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field
+          label="Employee"
+          htmlFor="employeeId"
+          className="sm:col-span-2"
+          error={errors.employeeId?.message}
+        >
+          <Select id="employeeId" {...register('employeeId')}>
             <option value="" disabled>
               {employeesQuery.isPending
                 ? 'Loading employees…'
@@ -461,35 +487,42 @@ function AdjustmentPanel() {
             ))}
           </Select>
         </Field>
-        <Field label="Type" htmlFor="type">
-          <Select id="type" name="type" defaultValue="in">
-            <option value="in">In</option>
-            <option value="out">Out</option>
+        <Field label="Type" htmlFor="type" error={errors.type?.message}>
+          <Select id="type" {...register('type')}>
+            {PUNCH_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {punchTypeLabel(type)}
+              </option>
+            ))}
           </Select>
         </Field>
-        <Field label="Work date" htmlFor="workDate">
-          <Input
-            id="workDate"
-            name="workDate"
-            type="date"
-            defaultValue={todayIso()}
-          />
+        <Field
+          label="Work date"
+          htmlFor="workDate"
+          error={errors.workDate?.message}
+        >
+          <Input id="workDate" type="date" {...register('workDate')} />
         </Field>
-        <Field label="Occurred at" htmlFor="occurredAt">
+        <Field
+          label="Occurred at"
+          htmlFor="occurredAt"
+          error={errors.occurredAt?.message}
+        >
           <Input
             id="occurredAt"
-            name="occurredAt"
             type="datetime-local"
-            defaultValue={DateTime.now().toFormat("yyyy-LL-dd'T'HH:mm")}
+            {...register('occurredAt')}
           />
         </Field>
-        <Field label="Reason" htmlFor="reason" className="sm:col-span-2">
-          <Textarea id="reason" name="reason" maxLength={500} />
+        <Field
+          label="Reason"
+          htmlFor="reason"
+          className="sm:col-span-2"
+          error={errors.reason?.message}
+        >
+          <Textarea id="reason" maxLength={500} {...register('reason')} />
         </Field>
 
-        {formError && (
-          <p className="text-xs text-destructive sm:col-span-2">{formError}</p>
-        )}
         {adjust.error && (
           <p className="text-xs text-destructive sm:col-span-2">
             {errorMessage(adjust.error)}

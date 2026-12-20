@@ -15,9 +15,11 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
 import { Route as AppLeaveRouteImport } from './routes/_app/leave'
+import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminEmployeesRouteImport } from './routes/_app/admin/employees'
 import { Route as AppAdminLeaveTypesRouteImport } from './routes/_app/admin/leave-types'
 import { Route as AppAdminOfficesRouteImport } from './routes/_app/admin/offices'
+import { Route as AppAdminPeriodsRouteImport } from './routes/_app/admin/periods'
 import { Route as AppAdminSchedulesRouteImport } from './routes/_app/admin/schedules'
 
 const AppRoute = AppRouteImport.update({
@@ -49,6 +51,11 @@ const AppLeaveRoute = AppLeaveRouteImport.update({
   path: '/leave',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminEmployeesRoute = AppAdminEmployeesRouteImport.update({
   id: '/admin/employees',
   path: '/admin/employees',
@@ -64,6 +71,11 @@ const AppAdminOfficesRoute = AppAdminOfficesRouteImport.update({
   path: '/admin/offices',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminPeriodsRoute = AppAdminPeriodsRouteImport.update({
+  id: '/admin/periods',
+  path: '/admin/periods',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminSchedulesRoute = AppAdminSchedulesRouteImport.update({
   id: '/admin/schedules',
   path: '/admin/schedules',
@@ -76,9 +88,11 @@ export interface FileRoutesByFullPath {
   '/approvals': typeof AppApprovalsRoute
   '/attendance': typeof AppAttendanceRoute
   '/leave': typeof AppLeaveRoute
+  '/admin/audit': typeof AppAdminAuditRoute
   '/admin/employees': typeof AppAdminEmployeesRoute
   '/admin/leave-types': typeof AppAdminLeaveTypesRoute
   '/admin/offices': typeof AppAdminOfficesRoute
+  '/admin/periods': typeof AppAdminPeriodsRoute
   '/admin/schedules': typeof AppAdminSchedulesRoute
 }
 export interface FileRoutesByTo {
@@ -87,9 +101,11 @@ export interface FileRoutesByTo {
   '/attendance': typeof AppAttendanceRoute
   '/leave': typeof AppLeaveRoute
   '/': typeof AppIndexRoute
+  '/admin/audit': typeof AppAdminAuditRoute
   '/admin/employees': typeof AppAdminEmployeesRoute
   '/admin/leave-types': typeof AppAdminLeaveTypesRoute
   '/admin/offices': typeof AppAdminOfficesRoute
+  '/admin/periods': typeof AppAdminPeriodsRoute
   '/admin/schedules': typeof AppAdminSchedulesRoute
 }
 export interface FileRoutesById {
@@ -100,9 +116,11 @@ export interface FileRoutesById {
   '/_app/attendance': typeof AppAttendanceRoute
   '/_app/leave': typeof AppLeaveRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/employees': typeof AppAdminEmployeesRoute
   '/_app/admin/leave-types': typeof AppAdminLeaveTypesRoute
   '/_app/admin/offices': typeof AppAdminOfficesRoute
+  '/_app/admin/periods': typeof AppAdminPeriodsRoute
   '/_app/admin/schedules': typeof AppAdminSchedulesRoute
 }
 export interface FileRouteTypes {
@@ -113,9 +131,11 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/attendance'
     | '/leave'
+    | '/admin/audit'
     | '/admin/employees'
     | '/admin/leave-types'
     | '/admin/offices'
+    | '/admin/periods'
     | '/admin/schedules'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -124,9 +144,11 @@ export interface FileRouteTypes {
     | '/attendance'
     | '/leave'
     | '/'
+    | '/admin/audit'
     | '/admin/employees'
     | '/admin/leave-types'
     | '/admin/offices'
+    | '/admin/periods'
     | '/admin/schedules'
   id:
     | '__root__'
@@ -136,9 +158,11 @@ export interface FileRouteTypes {
     | '/_app/attendance'
     | '/_app/leave'
     | '/_app/'
+    | '/_app/admin/audit'
     | '/_app/admin/employees'
     | '/_app/admin/leave-types'
     | '/_app/admin/offices'
+    | '/_app/admin/periods'
     | '/_app/admin/schedules'
   fileRoutesById: FileRoutesById
 }
@@ -191,6 +215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLeaveRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/employees': {
       id: '/_app/admin/employees'
       path: '/admin/employees'
@@ -212,6 +243,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminOfficesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/periods': {
+      id: '/_app/admin/periods'
+      path: '/admin/periods'
+      fullPath: '/admin/periods'
+      preLoaderRoute: typeof AppAdminPeriodsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/schedules': {
       id: '/_app/admin/schedules'
       path: '/admin/schedules'
@@ -227,9 +265,11 @@ interface AppRouteChildren {
   AppAttendanceRoute: typeof AppAttendanceRoute
   AppLeaveRoute: typeof AppLeaveRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminEmployeesRoute: typeof AppAdminEmployeesRoute
   AppAdminLeaveTypesRoute: typeof AppAdminLeaveTypesRoute
   AppAdminOfficesRoute: typeof AppAdminOfficesRoute
+  AppAdminPeriodsRoute: typeof AppAdminPeriodsRoute
   AppAdminSchedulesRoute: typeof AppAdminSchedulesRoute
 }
 
@@ -238,9 +278,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppAttendanceRoute: AppAttendanceRoute,
   AppLeaveRoute: AppLeaveRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminEmployeesRoute: AppAdminEmployeesRoute,
   AppAdminLeaveTypesRoute: AppAdminLeaveTypesRoute,
   AppAdminOfficesRoute: AppAdminOfficesRoute,
+  AppAdminPeriodsRoute: AppAdminPeriodsRoute,
   AppAdminSchedulesRoute: AppAdminSchedulesRoute,
 }
 

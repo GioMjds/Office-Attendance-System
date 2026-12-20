@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import z from 'zod';
 import { leaveApi } from '@/api/services/leave';
 import type { LeaveType, Role } from '@/api/types';
@@ -13,6 +13,7 @@ import { Table, Td, Th } from '@/components/table';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, todayIso } from '@/lib/format';
+import { leaveStatusLabel } from '@/lib/labels';
 import { hasPermission } from '@/lib/permissions';
 
 const PAGE_SIZE = 15;
@@ -137,7 +138,7 @@ function LeavePage() {
             <option value="">All statuses</option>
             {LEAVE_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {status}
+                {leaveStatusLabel(status)}
               </option>
             ))}
           </Select>
@@ -251,41 +252,71 @@ function LeavePage() {
   );
 }
 
+const requestFormSchema = (role: Role) =>
+  z
+    .object({
+      leaveTypeId: z.string().min(1, 'Choose a leave type.'),
+      startDate: z.string().min(1, 'Pick a start date.'),
+      endDate: z.string().min(1, 'Pick an end date.'),
+      reason: z.string().trim().max(500),
+    })
+    .superRefine((values, ctx) => {
+      if (values.endDate < values.startDate) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['endDate'],
+          message: 'End date must be on or after the start date.',
+        });
+      }
+      if (role === 'employee' && !values.reason) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['reason'],
+          message: 'A reason is required.',
+        });
+      }
+    });
+
+type RequestFormValues = z.infer<ReturnType<typeof requestFormSchema>>;
+
 function RequestForm({ role, types }: { role: Role; types: LeaveType[] }) {
   const queryClient = useQueryClient();
-  const [leaveTypeId, setLeaveTypeId] = useState('');
-  const [startDate, setStartDate] = useState(todayIso());
-  const [endDate, setEndDate] = useState(todayIso());
-  const [reason, setReason] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const today = todayIso();
+  const {
+    register,
+    handleSubmit,
+    resetField,
+    watch,
+    formState: { errors },
+  } = useForm<RequestFormValues>({
+    resolver: zodResolver(requestFormSchema(role)),
+    defaultValues: {
+      leaveTypeId: '',
+      startDate: today,
+      endDate: today,
+      reason: '',
+    },
+  });
+  const startDate = watch('startDate');
+  const endDate = watch('endDate');
 
   const activeTypes = types.filter((type) => type.active);
 
   const create = useMutation({
-    mutationFn: () =>
+    mutationFn: (values: RequestFormValues) =>
       leaveApi.createRequest({
-        leaveTypeId,
-        startDate,
-        endDate,
-        reason: reason.trim() || undefined,
+        leaveTypeId: values.leaveTypeId,
+        startDate: values.startDate,
+        endDate: values.endDate,
+        reason: values.reason || undefined,
       }),
     onSuccess: () => {
-      setReason('');
+      resetField('reason');
       void queryClient.invalidateQueries({ queryKey: ['leave'] });
     },
   });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-    if (!leaveTypeId) return setFormError('Choose a leave type.');
-    if (!startDate || !endDate) return setFormError('Pick a date range.');
-    if (endDate < startDate)
-      return setFormError('End date must be on or after the start date.');
-    if (role === 'employee' && !reason.trim())
-      return setFormError('A reason is required.');
-    create.mutate();
-  };
+  const onSubmit = handleSubmit((values) => create.mutate(values));
 
   return (
     <div className="border border-border p-4">
@@ -295,12 +326,9 @@ function RequestForm({ role, types }: { role: Role; types: LeaveType[] }) {
           label="Leave type"
           htmlFor="leaveTypeId"
           className="sm:col-span-2"
+          error={errors.leaveTypeId?.message}
         >
-          <Select
-            id="leaveTypeId"
-            value={leaveTypeId}
-            onChange={(event) => setLeaveTypeId(event.target.value)}
-          >
+          <Select id="leaveTypeId" {...register('leaveTypeId')}>
             <option value="" disabled>
               Select a leave type
             </option>
@@ -311,45 +339,44 @@ function RequestForm({ role, types }: { role: Role; types: LeaveType[] }) {
             ))}
           </Select>
         </Field>
-        <Field label="Start date" htmlFor="startDate">
+        <Field
+          label="Start date"
+          htmlFor="startDate"
+          error={errors.startDate?.message}
+        >
           <Input
             id="startDate"
             type="date"
-            value={startDate}
             max={endDate || undefined}
-            onChange={(event) => setStartDate(event.target.value)}
+            {...register('startDate')}
           />
         </Field>
-        <Field label="End date" htmlFor="endDate">
+        <Field
+          label="End date"
+          htmlFor="endDate"
+          error={errors.endDate?.message}
+        >
           <Input
             id="endDate"
             type="date"
-            value={endDate}
             min={startDate || undefined}
-            onChange={(event) => setEndDate(event.target.value)}
+            {...register('endDate')}
           />
         </Field>
         <Field
           label="Reason"
           htmlFor="reason"
           className="sm:col-span-2"
+          error={errors.reason?.message}
           hint={
             role === 'employee'
               ? 'Required.'
               : 'Optional, but helps the approver.'
           }
         >
-          <Textarea
-            id="reason"
-            maxLength={500}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
+          <Textarea id="reason" maxLength={500} {...register('reason')} />
         </Field>
 
-        {formError && (
-          <p className="text-xs text-destructive sm:col-span-2">{formError}</p>
-        )}
         {create.error && (
           <p className="text-xs text-destructive sm:col-span-2">
             {errorMessage(create.error)}

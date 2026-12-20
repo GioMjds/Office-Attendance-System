@@ -1,4 +1,9 @@
-import type { AttendanceStatus, LeaveStatus } from '@/api/types';
+import type { AttendanceStatus, LeaveStatus, PeriodStatus } from '@/api/types';
+import {
+  attendanceStatusLabel,
+  leaveStatusLabel,
+  periodStatusLabel,
+} from '@/lib/labels';
 import { Badge } from './badge';
 import type { BadgeTone } from './badge';
 
@@ -18,16 +23,28 @@ const LEAVE_TONES: Record<LeaveStatus, BadgeTone> = {
   cancelled: 'neutral',
 };
 
+const PERIOD_TONES: Record<PeriodStatus, BadgeTone> = {
+  open: 'warning',
+  locked: 'info',
+  exported: 'positive',
+};
+
 export function AttendanceStatusBadge({
   status,
 }: {
   status: AttendanceStatus;
 }) {
   return (
-    <Badge tone={ATTENDANCE_TONES[status]}>{status.replace('_', ' ')}</Badge>
+    <Badge tone={ATTENDANCE_TONES[status]}>
+      {attendanceStatusLabel(status)}
+    </Badge>
   );
 }
 
 export function LeaveStatusBadge({ status }: { status: LeaveStatus }) {
-  return <Badge tone={LEAVE_TONES[status]}>{status}</Badge>;
+  return <Badge tone={LEAVE_TONES[status]}>{leaveStatusLabel(status)}</Badge>;
+}
+
+export function PeriodStatusBadge({ status }: { status: PeriodStatus }) {
+  return <Badge tone={PERIOD_TONES[status]}>{periodStatusLabel(status)}</Badge>;
 }

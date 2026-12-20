@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import z from 'zod';
 import { departmentsApi } from '@/api/services/departments';
 import { officesApi } from '@/api/services/offices';
 import type { Department, Office } from '@/api/types';
@@ -11,6 +13,20 @@ import { Table, Td, Th } from '@/components/table';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
+
+const officeSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required.'),
+  timezone: z.string().trim().min(1, 'Timezone is required.'),
+});
+
+type OfficeFormValues = z.infer<typeof officeSchema>;
+
+const departmentSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required.'),
+  officeId: z.string().min(1, 'Select an office.'),
+});
+
+type DepartmentFormValues = z.infer<typeof departmentSchema>;
 
 export const Route = createFileRoute('/_app/admin/offices')({
   beforeLoad: ({ context }) => {
@@ -99,53 +115,7 @@ function OfficesAdminPage() {
             }
             onClose={() => setOfficeForm(null)}
           >
-            <form
-              className="grid gap-3 sm:grid-cols-2"
-              onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                const name = String(data.get('name') ?? '').trim();
-                const timezone = String(data.get('timezone') ?? '').trim();
-                if (!name || !timezone) return;
-                saveOffice.mutate({
-                  id: officeForm === 'new' ? undefined : officeForm.id,
-                  name,
-                  timezone,
-                });
-              }}
-            >
-              <Field label="Name" htmlFor="officeName">
-                <Input
-                  id="officeName"
-                  name="name"
-                  defaultValue={officeForm === 'new' ? '' : officeForm.name}
-                  required
-                />
-              </Field>
-              <Field
-                label="Timezone"
-                htmlFor="officeTimezone"
-                hint="IANA zone, e.g. Asia/Manila."
-              >
-                <Input
-                  id="officeTimezone"
-                  name="timezone"
-                  defaultValue={officeForm === 'new' ? '' : officeForm.timezone}
-                  placeholder="Asia/Manila"
-                  required
-                />
-              </Field>
-              {saveOffice.error != null && (
-                <p className="text-xs text-destructive sm:col-span-2">
-                  {errorMessage(saveOffice.error)}
-                </p>
-              )}
-              <div className="sm:col-span-2">
-                <Button type="submit" disabled={saveOffice.isPending}>
-                  {saveOffice.isPending ? 'Saving…' : 'Save office'}
-                </Button>
-              </div>
-            </form>
+            <OfficeForm office={officeForm} save={saveOffice} />
           </FormPanel>
         )}
 
@@ -220,63 +190,12 @@ function OfficesAdminPage() {
             }
             onClose={() => setDepartmentForm(null)}
           >
-            <form
-              className="grid gap-3 sm:grid-cols-2"
-              onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                const name = String(data.get('name') ?? '').trim();
-                const officeId = String(data.get('officeId') ?? '');
-                if (!name || !officeId) return;
-                saveDepartment.mutate({
-                  id: departmentForm === 'new' ? undefined : departmentForm.id,
-                  name,
-                  officeId,
-                });
-              }}
-            >
-              <Field label="Name" htmlFor="departmentName">
-                <Input
-                  id="departmentName"
-                  name="name"
-                  defaultValue={
-                    departmentForm === 'new' ? '' : departmentForm.name
-                  }
-                  required
-                />
-              </Field>
-              <Field label="Office" htmlFor="departmentOffice">
-                <Select
-                  id="departmentOffice"
-                  name="officeId"
-                  defaultValue={
-                    departmentForm === 'new'
-                      ? (departmentOfficeId ?? '')
-                      : departmentForm.officeId
-                  }
-                  required
-                >
-                  <option value="" disabled>
-                    Select an office
-                  </option>
-                  {officesQuery.data?.items.map((office) => (
-                    <option key={office.id} value={office.id}>
-                      {office.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              {saveDepartment.error != null && (
-                <p className="text-xs text-destructive sm:col-span-2">
-                  {errorMessage(saveDepartment.error)}
-                </p>
-              )}
-              <div className="sm:col-span-2">
-                <Button type="submit" disabled={saveDepartment.isPending}>
-                  {saveDepartment.isPending ? 'Saving…' : 'Save department'}
-                </Button>
-              </div>
-            </form>
+            <DepartmentForm
+              department={departmentForm}
+              defaultOfficeId={departmentOfficeId}
+              offices={officesQuery.data?.items ?? []}
+              save={saveDepartment}
+            />
           </FormPanel>
         )}
 
@@ -322,5 +241,136 @@ function OfficesAdminPage() {
         )}
       </div>
     </section>
+  );
+}
+
+function OfficeForm({
+  office,
+  save,
+}: {
+  office: Office | 'new';
+  save: {
+    mutate: (vars: { id?: string; name: string; timezone: string }) => void;
+    isPending: boolean;
+    error: unknown;
+  };
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<OfficeFormValues>({
+    resolver: zodResolver(officeSchema),
+    defaultValues: {
+      name: office === 'new' ? '' : office.name,
+      timezone: office === 'new' ? '' : office.timezone,
+    },
+  });
+
+  const onSubmit = handleSubmit((values) =>
+    save.mutate({
+      id: office === 'new' ? undefined : office.id,
+      ...values,
+    }),
+  );
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
+      <Field label="Name" htmlFor="officeName" error={errors.name?.message}>
+        <Input id="officeName" {...register('name')} />
+      </Field>
+      <Field
+        label="Timezone"
+        htmlFor="officeTimezone"
+        hint="IANA zone, e.g. Asia/Manila."
+        error={errors.timezone?.message}
+      >
+        <Input
+          id="officeTimezone"
+          placeholder="Asia/Manila"
+          {...register('timezone')}
+        />
+      </Field>
+      {save.error != null && (
+        <p className="text-xs text-destructive sm:col-span-2">
+          {errorMessage(save.error)}
+        </p>
+      )}
+      <div className="sm:col-span-2">
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save office'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function DepartmentForm({
+  department,
+  defaultOfficeId,
+  offices,
+  save,
+}: {
+  department: Department | 'new';
+  defaultOfficeId?: string;
+  offices: Office[];
+  save: {
+    mutate: (vars: { id?: string; name: string; officeId: string }) => void;
+    isPending: boolean;
+    error: unknown;
+  };
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<DepartmentFormValues>({
+    resolver: zodResolver(departmentSchema),
+    defaultValues: {
+      name: department === 'new' ? '' : department.name,
+      officeId:
+        department === 'new' ? (defaultOfficeId ?? '') : department.officeId,
+    },
+  });
+
+  const onSubmit = handleSubmit((values) =>
+    save.mutate({
+      id: department === 'new' ? undefined : department.id,
+      ...values,
+    }),
+  );
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
+      <Field label="Name" htmlFor="departmentName" error={errors.name?.message}>
+        <Input id="departmentName" {...register('name')} />
+      </Field>
+      <Field
+        label="Office"
+        htmlFor="departmentOffice"
+        error={errors.officeId?.message}
+      >
+        <Select id="departmentOffice" {...register('officeId')}>
+          <option value="" disabled>
+            Select an office
+          </option>
+          {offices.map((office) => (
+            <option key={office.id} value={office.id}>
+              {office.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {save.error != null && (
+        <p className="text-xs text-destructive sm:col-span-2">
+          {errorMessage(save.error)}
+        </p>
+      )}
+      <div className="sm:col-span-2">
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save department'}
+        </Button>
+      </div>
+    </form>
   );
 }

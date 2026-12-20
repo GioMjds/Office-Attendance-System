@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import z from 'zod';
 import { departmentsApi } from '@/api/services/departments';
 import { employeesApi } from '@/api/services/employees';
@@ -10,7 +11,7 @@ import type {
   UpdateEmployeeInput,
 } from '@/api/services/employees';
 import { officesApi } from '@/api/services/offices';
-import type { Employee, Role } from '@/api/types';
+import type { Employee } from '@/api/types';
 import { ROLES } from '@/api/types';
 import { Badge } from '@/components/badge';
 import { Field, Input, Select } from '@/components/field';
@@ -19,6 +20,7 @@ import { Table, Td, Th } from '@/components/table';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
+import { employeeStatusLabel, roleLabel } from '@/lib/labels';
 import { hasPermission } from '@/lib/permissions';
 
 const PAGE_SIZE = 20;
@@ -46,14 +48,27 @@ type SaveVariables =
   | { kind: 'create'; input: CreateEmployeeInput }
   | { kind: 'update'; id: string; input: UpdateEmployeeInput };
 
-function formValue(data: FormData, name: string): string {
-  return String(data.get(name) ?? '').trim();
-}
+const employeeFormSchema = (isEdit: boolean) =>
+  z.object({
+    email: z.email('Enter a valid email address.'),
+    password: isEdit
+      ? z.string().optional()
+      : z.string().min(8, 'Password must be at least 8 characters.').max(128),
+    employeeNo: z
+      .string()
+      .trim()
+      .min(1, 'Employee number is required.')
+      .max(32),
+    role: z.enum(ROLES),
+    firstName: z.string().trim().min(1, 'First name is required.'),
+    lastName: z.string().trim().min(1, 'Last name is required.'),
+    hireDate: z.string().min(1, 'Hire date is required.'),
+    officeId: z.string().min(1, 'Select an office.'),
+    departmentId: z.string(),
+    managerId: z.string(),
+  });
 
-function optionalValue(data: FormData, name: string): string | undefined {
-  const value = formValue(data, name);
-  return value || undefined;
-}
+type EmployeeFormValues = z.infer<ReturnType<typeof employeeFormSchema>>;
 
 function EmployeesAdminPage() {
   const search = Route.useSearch();
@@ -159,8 +174,8 @@ function EmployeesAdminPage() {
           }
         >
           <option value="">All statuses</option>
-          <option value="active">active</option>
-          <option value="inactive">inactive</option>
+          <option value="active">{employeeStatusLabel('active')}</option>
+          <option value="inactive">{employeeStatusLabel('inactive')}</option>
         </Select>
         <Select
           aria-label="Filter by role"
@@ -179,7 +194,7 @@ function EmployeesAdminPage() {
           <option value="">All roles</option>
           {ROLES.map((role) => (
             <option key={role} value={role}>
-              {role}
+              {roleLabel(role)}
             </option>
           ))}
         </Select>
@@ -221,12 +236,12 @@ function EmployeesAdminPage() {
                   {employee.firstName} {employee.lastName}
                 </Td>
                 <Td className="text-muted-foreground">{employee.email}</Td>
-                <Td>{employee.role}</Td>
+                <Td>{roleLabel(employee.role)}</Td>
                 <Td>
                   <Badge
                     tone={employee.status === 'active' ? 'positive' : 'neutral'}
                   >
-                    {employee.status}
+                    {employeeStatusLabel(employee.status)}
                   </Badge>
                 </Td>
                 <Td className="whitespace-nowrap">
@@ -321,33 +336,37 @@ function EmployeeForm({
   };
   onCancel: () => void;
 }) {
-  const [formError, setFormError] = useState<string | null>(null);
   const isEdit = Boolean(employee);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<EmployeeFormValues>({
+    resolver: zodResolver(employeeFormSchema(isEdit)),
+    defaultValues: {
+      email: employee?.email ?? '',
+      password: '',
+      employeeNo: employee?.employeeNo ?? '',
+      role: employee?.role ?? 'employee',
+      firstName: employee?.firstName ?? '',
+      lastName: employee?.lastName ?? '',
+      hireDate: employee?.hireDate ?? '',
+      officeId: employee?.officeId ?? '',
+      departmentId: employee?.departmentId ?? '',
+      managerId: employee?.managerId ?? '',
+    },
+  });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError(null);
-    const data = new FormData(event.currentTarget);
+  const onSubmit = handleSubmit((values) => {
     const common = {
-      employeeNo: formValue(data, 'employeeNo'),
-      firstName: formValue(data, 'firstName'),
-      lastName: formValue(data, 'lastName'),
-      role: formValue(data, 'role') as Role,
-      hireDate: formValue(data, 'hireDate'),
-      officeId: formValue(data, 'officeId'),
-      email: formValue(data, 'email'),
+      employeeNo: values.employeeNo,
+      firstName: values.firstName,
+      lastName: values.lastName,
+      role: values.role,
+      hireDate: values.hireDate,
+      officeId: values.officeId,
+      email: values.email,
     };
-    if (
-      !common.email ||
-      !common.employeeNo ||
-      !common.firstName ||
-      !common.lastName ||
-      !common.hireDate ||
-      !common.officeId
-    ) {
-      setFormError('Email, number, name, hire date and office are required.');
-      return;
-    }
 
     if (isEdit && employee) {
       save.mutate({
@@ -355,28 +374,23 @@ function EmployeeForm({
         id: employee.id,
         input: {
           ...common,
-          departmentId: optionalValue(data, 'departmentId') ?? null,
-          managerId: optionalValue(data, 'managerId') ?? null,
+          departmentId: values.departmentId || null,
+          managerId: values.managerId || null,
         },
       });
       return;
     }
 
-    const password = formValue(data, 'password');
-    if (password.length < 8) {
-      setFormError('Password must be at least 8 characters.');
-      return;
-    }
     save.mutate({
       kind: 'create',
       input: {
         ...common,
-        password,
-        departmentId: optionalValue(data, 'departmentId'),
-        managerId: optionalValue(data, 'managerId') ?? null,
+        password: values.password ?? '',
+        departmentId: values.departmentId || undefined,
+        managerId: values.managerId || null,
       },
     });
-  };
+  });
 
   return (
     <FormPanel
@@ -388,85 +402,67 @@ function EmployeeForm({
       onClose={onCancel}
     >
       <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Field label="Email" htmlFor="email">
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            defaultValue={employee?.email}
-            required
-          />
+        <Field label="Email" htmlFor="email" error={errors.email?.message}>
+          <Input id="email" type="email" {...register('email')} />
         </Field>
         {!employee && (
           <Field
             label="Password"
             htmlFor="password"
             hint="At least 8 characters."
+            error={errors.password?.message}
           >
             <Input
               id="password"
-              name="password"
               type="password"
-              minLength={8}
               maxLength={128}
-              required
+              {...register('password')}
             />
           </Field>
         )}
-        <Field label="Employee number" htmlFor="employeeNo">
-          <Input
-            id="employeeNo"
-            name="employeeNo"
-            defaultValue={employee?.employeeNo}
-            maxLength={32}
-            required
-          />
+        <Field
+          label="Employee number"
+          htmlFor="employeeNo"
+          error={errors.employeeNo?.message}
+        >
+          <Input id="employeeNo" maxLength={32} {...register('employeeNo')} />
         </Field>
-        <Field label="Role" htmlFor="role">
-          <Select
-            id="role"
-            name="role"
-            defaultValue={employee?.role ?? 'employee'}
-          >
+        <Field label="Role" htmlFor="role" error={errors.role?.message}>
+          <Select id="role" {...register('role')}>
             {ROLES.map((role) => (
               <option key={role} value={role}>
-                {role}
+                {roleLabel(role)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="First name" htmlFor="firstName">
-          <Input
-            id="firstName"
-            name="firstName"
-            defaultValue={employee?.firstName}
-            required
-          />
+        <Field
+          label="First name"
+          htmlFor="firstName"
+          error={errors.firstName?.message}
+        >
+          <Input id="firstName" {...register('firstName')} />
         </Field>
-        <Field label="Last name" htmlFor="lastName">
-          <Input
-            id="lastName"
-            name="lastName"
-            defaultValue={employee?.lastName}
-            required
-          />
+        <Field
+          label="Last name"
+          htmlFor="lastName"
+          error={errors.lastName?.message}
+        >
+          <Input id="lastName" {...register('lastName')} />
         </Field>
-        <Field label="Hire date" htmlFor="hireDate">
-          <Input
-            id="hireDate"
-            name="hireDate"
-            type="date"
-            defaultValue={employee?.hireDate}
-            required
-          />
+        <Field
+          label="Hire date"
+          htmlFor="hireDate"
+          error={errors.hireDate?.message}
+        >
+          <Input id="hireDate" type="date" {...register('hireDate')} />
         </Field>
-        <Field label="Office" htmlFor="officeId">
-          <Select
-            id="officeId"
-            name="officeId"
-            defaultValue={employee?.officeId ?? ''}
-            required
-          >
+        <Field
+          label="Office"
+          htmlFor="officeId"
+          error={errors.officeId?.message}
+        >
+          <Select id="officeId" {...register('officeId')}>
             <option value="" disabled>
               Select an office
             </option>
@@ -478,11 +474,7 @@ function EmployeeForm({
           </Select>
         </Field>
         <Field label="Department" htmlFor="departmentId">
-          <Select
-            id="departmentId"
-            name="departmentId"
-            defaultValue={employee?.departmentId ?? ''}
-          >
+          <Select id="departmentId" {...register('departmentId')}>
             <option value="">No department</option>
             {departments.map((department) => (
               <option key={department.id} value={department.id}>
@@ -492,11 +484,7 @@ function EmployeeForm({
           </Select>
         </Field>
         <Field label="Manager" htmlFor="managerId">
-          <Select
-            id="managerId"
-            name="managerId"
-            defaultValue={employee?.managerId ?? ''}
-          >
+          <Select id="managerId" {...register('managerId')}>
             <option value="">No manager</option>
             {managers
               .filter((manager) => manager.id !== employee?.id)
@@ -508,9 +496,6 @@ function EmployeeForm({
           </Select>
         </Field>
 
-        {formError && (
-          <p className="text-xs text-destructive sm:col-span-2">{formError}</p>
-        )}
         {save.error != null && (
           <p className="text-xs text-destructive sm:col-span-2">
             {errorMessage(save.error)}

@@ -6,20 +6,20 @@ Principle: use what Nest documents first-class, add a library only when it remov
 
 ## 1. Runtime
 
-| Library                                                       | Purpose                                            | Why this one                                              | Alternative                  |
-| ------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- | ---------------------------- |
-| `@nestjs/config`                                              | Typed, validated environment config                | Official; env validated at startup with a Zod schema      | —                            |
-| `@prisma/orm-postgres` (Prisma 8) + `pg`                      | ORM and PostgreSQL driver                          | Contract-first schema with DB constraints modeled up front; see ADR-002 | TypeORM (original choice, superseded) |
-| `zod`                                                         | DTO validation and transformation                  | Standard Schema via Nest's `StandardSchemaValidationPipe` | `class-validator` (original choice, superseded) |
-| `@nestjs/jwt`, `@nestjs/passport`, `passport`, `passport-jwt` | JWT authentication                                 | Documented, widely understood                             | Custom guard with `jose`     |
-| `argon2`                                                      | Password and refresh-token hashing                 | Modern default; prebuilt binaries on Windows              | `bcrypt`                     |
-| `@nestjs/event-emitter`                                       | In-process domain events                           | Decouples feature modules                                 | None needed at this scale    |
-| `@nestjs/schedule`                                            | Cron jobs (absent marking, grants, reconciliation) | Official, decorator-based                                 | BullMQ (only if distributed) |
-| `luxon`                                                       | Timezone-safe date/time arithmetic                 | Clear zone handling, DST-aware                            | `date-fns-tz`                |
-| `@nestjs/swagger`                                             | OpenAPI docs                                       | Official; later generates a typed frontend client         | —                            |
-| `@nestjs/throttler`                                           | Rate limiting (login)                              | Official                                                  | `express-rate-limit`         |
-| `helmet`                                                      | Secure HTTP headers                                | Standard                                                  | —                            |
-| `csv-stringify`                                               | CSV export                                         | Small, streaming-friendly                                 | `fast-csv`                   |
+| Library                                                       | Purpose                                            | Why this one                                                            | Alternative                                     |
+| ------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| `@nestjs/config`                                              | Typed, validated environment config                | Official; env validated at startup with a Zod schema                    | —                                               |
+| `@prisma/orm-postgres` (Prisma 8) + `pg`                      | ORM and PostgreSQL driver                          | Contract-first schema with DB constraints modeled up front; see ADR-002 | TypeORM (original choice, superseded)           |
+| `zod`                                                         | DTO validation and transformation                  | Standard Schema via Nest's `StandardSchemaValidationPipe`               | `class-validator` (original choice, superseded) |
+| `@nestjs/jwt`, `@nestjs/passport`, `passport`, `passport-jwt` | JWT authentication                                 | Documented, widely understood                                           | Custom guard with `jose`                        |
+| `argon2`                                                      | Password and refresh-token hashing                 | Modern default; prebuilt binaries on Windows                            | `bcrypt`                                        |
+| `@nestjs/event-emitter`                                       | In-process domain events                           | Decouples feature modules                                               | None needed at this scale                       |
+| `@nestjs/schedule`                                            | Cron jobs (absent marking, grants, reconciliation) | Official, decorator-based                                               | BullMQ (only if distributed)                    |
+| `luxon`                                                       | Timezone-safe date/time arithmetic                 | Clear zone handling, DST-aware                                          | `date-fns-tz`                                   |
+| `@nestjs/swagger`                                             | OpenAPI docs                                       | Official; later generates a typed frontend client                       | —                                               |
+| `@nestjs/throttler`                                           | Rate limiting (login)                              | Official                                                                | `express-rate-limit`                            |
+| `helmet`                                                      | Secure HTTP headers                                | Standard                                                                | —                                               |
+| `csv-stringify`                                               | CSV export                                         | Small, streaming-friendly                                               | `fast-csv`                                      |
 
 Optional after the MVP: `nestjs-pino` (structured logging with request ids). Until then, Nest's built-in `Logger` plus a request-id middleware is enough.
 
@@ -27,9 +27,9 @@ Optional after the MVP: `nestjs-pino` (structured logging with request ids). Unt
 
 | Library                                            | Purpose                                             |
 | -------------------------------------------------- | --------------------------------------------------- |
-| `vitest`, `supertest`                              | Unit and e2e tests                                    |
-| `@faker-js/faker`                                  | Seed and fixture data                                 |
-| `oxlint`, `prettier`                               | Lint (type-aware) and format                          |
+| `vitest`, `supertest`                              | Unit and e2e tests                                  |
+| `@faker-js/faker`                                  | Seed and fixture data                               |
+| `oxlint`, `prettier`                               | Lint (type-aware) and format                        |
 | `husky`, `lint-staged`                             | Pre-commit checks                                   |
 | `eslint-plugin-boundaries` or `dependency-cruiser` | Enforce module dependency rules (optional, from M3) |
 | `@types/passport-jwt`, `@types/luxon`              | Type definitions                                    |

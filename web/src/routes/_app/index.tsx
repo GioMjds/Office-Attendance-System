@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/use-auth';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/ui/button';
 import { formatMinutes, formatTime } from '@/lib/format';
+import { attendanceStatusLabel } from '@/lib/labels';
 import { hasPermission } from '@/lib/permissions';
 
 export const Route = createFileRoute('/_app/')({
@@ -152,7 +153,7 @@ function TimeClockCard() {
                         : 'neutral'
                 }
               >
-                {day.status.replace('_', ' ')}
+                {attendanceStatusLabel(day.status)}
               </Badge>
               <span className="text-xs text-muted-foreground">
                 {day.shift.name} · {day.shift.startTime}–{day.shift.endTime}
