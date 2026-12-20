@@ -22,7 +22,9 @@
 - **Test evidence at M4 close:** 96 unit tests + 64 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`); `bun run seed` run twice is idempotent.
 - **M5 implemented and verified:** periods module (calendar-month pay periods, lock with full blocker list, unlock from LOCKED only, EXPORTED terminal), immutability guards on the punch/adjustment/leave write paths, CSV export matching the golden fixture byte for byte plus the summary endpoint, and the HR-only audit read endpoint. No contract change was needed (`PayPeriod`/`AuditLog` already existed). Implementation notes in section 8.
 - **Test evidence at M5 close:** 96 unit tests + 81 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`).
-- **Next to implement: M6 — Hardening, authorization matrix, scenario test, docs** (section 9). **End-of-M4 decision point still open:** the frontend framework choice is still to record (even if "defer").
+- **M6 implemented and verified:** authorization matrix (384 tests incl. swagger-route completeness), full-month scenario test (seeded company through punches/leave/nightly/lock/export with a byte-exact hand-computed CSV), demo-company seed, Swagger polish (tags, bearer scheme, common error responses, operation summaries/examples), root README, ADRs for D-1…D-8 (ADR-003…ADR-010). The end-of-M4 frontend decision is recorded in ADR-009 (Vite + React + TanStack Router in `web/`, pulled forward from P2.6). **MVP exit review passed 2026-12-20 (section 9) — the Phase 2 gate is green.**
+- **Test evidence at M6 close:** 96 unit tests + 468 e2e tests passing (`bun run test`, `bun run test:e2e`, `bun run build`, `bun run lint`); `bun run seed` run three times against the dev DB is idempotent (15 employees, 14 assignments, no duplicate accruals).
+- **Next: Phase 2 — P2.1 Corrections (employee-initiated)** per `06-roadmap-phase-2.md` §3.
 
 ## 2. Timeline at a glance
 
@@ -34,8 +36,8 @@
 | **M3** ✅ | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
 | **M4** ✅ | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
 | **M5** ✅ | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
-| **M6**    | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
-| **Gate**  | MVP exit review, go/no-go for Phase 2        | Fri Jan 29              | —          |
+| **M6** ✅ | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
+| **Gate** ✅ | MVP exit review, go/no-go for Phase 2        | Fri Jan 29              | —          |
 
 Weekly checkpoint (15 minutes, Fridays): what is done, what slipped, what to cut (see section 12).
 
@@ -283,6 +285,16 @@ Steps:
 5. **README**: purpose, architecture diagram, setup in 5 commands, demo credentials, test commands, link to docs and ADRs.
 6. **ADRs** for decisions D-1 to D-8.
 7. Tag `v0.1.0`.
+
+**Status: ✅ Done (2026-12-20).** Implementation notes:
+
+- **Authorization matrix** (`test/authorization-matrix.e2e-spec.ts`, 384 tests): one declarative table generates persona × route cells for every registered route (employee/manager × self/report/stranger, hr, payroll, super_admin, plus anonymous for public routes). A completeness test enumerates routes from the live Swagger document, so adding an endpoint without a matrix row fails the suite. Findings encoded as expectations: guard-denied = `403 PERMISSION_DENIED`; payroll has no `leave:read`, so leave reads are 403 for payroll (not scope-hidden 404); scoped lists answer filtered 200s; decide by a stranger manager = `403 FORBIDDEN_LEAVE_DECISION` while manager-cancel of a stranger's request = scope-hidden 404. Tokens are minted by a new test helper (`mintAccessToken`) to stay inside the 5/min login throttle.
+- **Scenario test** (`test/full-month-scenario.e2e-spec.ts`): HR + 2 managers + payroll + 10 employees (8 day shift, 2 overnight Mon–Thu) run Feb 2026 through the real API — HR-created shifts/holiday, manager-approved leave (2 vacation, 1 sick, 3 vacation days), ~340 clock-in/out punches against a fake clock, daily simulated nightly reconciliation, period lock, payroll export. Expected summary numbers and the CSV are hand-computed literals, asserted exactly (incl. byte-for-byte export). The suite runs with an opt-in raised default throttler limit in the test harness (options-token override in `createTestApp`) because the punch loop exceeds the per-route 60/min production limit; production config and other suites are untouched.
+- **Seed** (`bun run seed`) now builds the demo company: payroll, Maya/Marco managers, EMP-001…010 (009/010 on the new night shift), grants for all 13 staff accounts. Verified idempotent over three runs against the dev DB (15 employees, 14 assignments, 28 accrual rows, no duplicates).
+- **Swagger polish:** controller tags, named `access-token` bearer scheme, class-level common error responses (`common/swagger/api-common-errors.decorator.ts`), operation summaries/descriptions and login request/response examples on key endpoints, and an auth/error/pagination catalogue in the OpenAPI description. Also fixed a pre-existing bug found while verifying: `main.ts` handed `DocumentBuilder` output (with `paths: {}`) to `SwaggerModule.setup()`, which serves it verbatim — `/docs` had rendered **no operations** since M1. It now passes a `createDocument` factory.
+- **README** (repo root): purpose, architecture diagram, 5-command setup, demo-credential table, test commands, links to all docs and ADRs. **ADRs:** ADR-003…ADR-010 record D-1…D-8; ADR-009 also records the frontend choice (Vite + React + TanStack Router), closing the end-of-M4 decision point.
+
+**MVP exit review (2026-12-20, §10) — passed.** Against `01-project-context.md` §7: (1) seeded demo company runs a full month in the scenario test ✅; (2) monthly CSV matches hand-computed values byte-for-byte ✅; (3) authorization matrix passes ✅; (4) double-submit clock-in never duplicates (M3 suite) ✅; (5) locked period rejects every write path (M5 suite + scenario post-lock punch) ✅; (6) calculator tests cover overnight/grace/holiday/leave/missing clock-out/timezones (M1/M3 unit suites) ✅; (7) clean-machine start from the README alone (5-command setup; seed/db:init exercised this session) ✅. Tag `v0.1.0` applied. **Phase 2 gate is green: P2.1 Corrections may start.**
 
 ---
 
