@@ -31,12 +31,7 @@ import {
   periodResponseSchema,
   type ListPeriodsQuery,
 } from './periods.schema.js';
-import type {
-  PeriodBlocker,
-  PeriodExportRow,
-  PeriodRecord,
-  PeriodStatus,
-} from './periods.types.js';
+import type { PeriodBlocker, PeriodRecord } from './periods.types.js';
 import type {
   PeriodLockedPayload,
   PeriodUnlockedPayload,

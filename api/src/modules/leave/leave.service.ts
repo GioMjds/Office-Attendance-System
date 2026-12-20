@@ -652,11 +652,6 @@ export class LeaveService {
     return [scope.actorId, ...reports.map((r) => r.id)];
   }
 
-  /**
-   * A leave range that overlaps a locked/exported pay period can no longer
-   * be decided or cancelled: the exported numbers must not move (409
-   * PERIOD_LOCKED). Uses the stored request dates, never caller input.
-   */
   private async assertLeaveRangeNotInLockedPeriod(
     tx: DbTransaction,
     startDate: string,

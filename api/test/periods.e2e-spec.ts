@@ -31,6 +31,7 @@ describe('Periods lock (e2e)', () => {
   let hr: TokenPairBody;
   let emp: TokenPairBody;
   let payroll: TokenPairBody;
+  let mgrA: TokenPairBody;
 
   beforeAll(async () => {
     clock = createFakeClock('2026-06-01T00:00:00Z');
@@ -39,6 +40,7 @@ describe('Periods lock (e2e)', () => {
     hr = await loginAs(app, people.users.hr.email);
     emp = await loginAs(app, people.users.empA2.email);
     payroll = await loginAs(app, people.users.payroll.email);
+    mgrA = await loginAs(app, people.users.mgrA.email);
   }, 60_000);
 
   afterAll(async () => {
@@ -107,6 +109,119 @@ describe('Periods lock (e2e)', () => {
     expect(audit).toBeDefined();
   });
 
+  it('unlocks a locked period and clears day.locked flags', async () => {
+    const period = await createPeriod(app, hr, '2026-10-01', '2026-10-31');
+    const db = await getDb(app);
+    const day = await seedAttendanceDay(
+      app,
+      people.users.empA1.id,
+      '2026-10-15',
+      'present',
+    );
+    await lockPeriod(app, hr, period.id);
+
+    const lockedDay = await db.orm.public.AttendanceDay.where({
+      id: day.id,
+    }).first();
+    expect(lockedDay?.locked).toBe(true);
+
+    const res = await http(app)
+      .post(`/api/v1/periods/${period.id}/unlock`)
+      .set(bearer(hr))
+      .expect(200);
+    expect(res.body.status).toBe('open');
+    expect(res.body.lockedAt).toBeNull();
+    expect(res.body.lockedById).toBeNull();
+
+    const cleared = await db.orm.public.AttendanceDay.where({
+      id: day.id,
+    }).first();
+    expect(cleared?.locked).toBe(false);
+
+    // Re-lock works after unlock.
+    await lockPeriod(app, hr, period.id);
+  });
+
+  it('rejects unlock from OPEN', async () => {
+    const period = await createPeriod(app, hr, '2026-11-01', '2026-11-30');
+
+    const res = await http(app)
+      .post(`/api/v1/periods/${period.id}/unlock`)
+      .set(bearer(hr))
+      .expect(409);
+    expect(res.body.code).toBe('PERIOD_NOT_LOCKED');
+  });
+
+  it('rejects unlock from EXPORTED', async () => {
+    // Seed the terminal state directly until S3 export exists (same pattern
+    // as attendance.e2e-spec.ts "locked-period seam").
+    const db = await getDb(app);
+    const period = await db.orm.public.PayPeriod.create({
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      status: 'exported',
+      lockedAt: new Date('2026-12-31T00:00:00Z'),
+      lockedById: people.users.hr.id,
+      exportedAt: new Date('2027-01-01T00:00:00Z'),
+    });
+
+    const res = await http(app)
+      .post(`/api/v1/periods/${period.id}/unlock`)
+      .set(bearer(hr))
+      .expect(409);
+    expect(res.body.code).toBe('PERIOD_NOT_LOCKED');
+  });
+
+  it('blocks leave decide and cancel inside a locked period', async () => {
+    const period = await createPeriod(app, hr, '2026-04-01', '2026-04-30');
+    await lockPeriod(app, hr, period.id);
+
+    const db = await getDb(app);
+    // Reuse the Vacation type the blocker scenario created (name is unique).
+    let leaveType = await db.orm.public.LeaveType.where({
+      name: 'Vacation',
+    }).first();
+    if (!leaveType) {
+      leaveType = await db.orm.public.LeaveType.create({
+        name: 'Vacation',
+        annualAllowance: 10,
+      });
+    }
+    // Seed AFTER locking: a pending request would have blocked the lock itself.
+    const pending = await seedPendingLeave(
+      app,
+      people.users.empA1.id,
+      leaveType.id,
+      '2026-04-10',
+      '2026-04-11',
+      2,
+    );
+
+    const decideRes = await http(app)
+      .patch(`/api/v1/leave/requests/${pending.id}/decide`)
+      .set(bearer(hr))
+      .send({ decision: 'approve' })
+      .expect(409);
+    expect(decideRes.body.code).toBe('PERIOD_LOCKED');
+
+    const approved = await db.orm.public.LeaveRequest.create({
+      employeeId: people.users.empA1.id,
+      leaveTypeId: leaveType.id,
+      startDate: '2026-04-20',
+      endDate: '2026-04-21',
+      days: 2,
+      status: 'approved',
+      approverId: people.users.hr.id,
+      decidedAt: new Date('2026-04-01T00:00:00Z'),
+    });
+
+    const cancelRes = await http(app)
+      .post(`/api/v1/leave/requests/${approved.id}/cancel`)
+      .set(bearer(hr))
+      .expect(409);
+    expect(cancelRes.body.code).toBe('PERIOD_LOCKED');
+  });
+
   it('rejects locking twice', async () => {
     const period = await createPeriod(app, hr, '2026-03-01', '2026-03-31');
     await lockPeriod(app, hr, period.id);
@@ -119,11 +234,11 @@ describe('Periods lock (e2e)', () => {
   });
 
   it('rejects an adjustment inside a locked period', async () => {
-    const period = await createPeriod(app, hr, '2026-04-01', '2026-04-30');
+    const period = await createPeriod(app, hr, '2027-01-01', '2027-01-31');
     await seedAttendanceDay(
       app,
       people.users.empA1.id,
-      '2026-04-10',
+      '2027-01-10',
       'present',
     );
     await lockPeriod(app, hr, period.id);
@@ -134,8 +249,8 @@ describe('Periods lock (e2e)', () => {
       .send({
         employeeId: people.users.empA1.id,
         type: 'in',
-        occurredAt: '2026-04-10T09:00:00.000Z',
-        workDate: '2026-04-10',
+        occurredAt: '2027-01-10T09:00:00.000Z',
+        workDate: '2027-01-10',
         reason: 'Post-lock check',
         idempotencyKey: 'post-lock-adjust-1',
       })
@@ -175,7 +290,6 @@ describe('Periods lock (e2e)', () => {
     const period = await createPeriod(app, hr, '2026-06-01', '2026-06-30');
     const db = await getDb(app);
 
-    // Reuse the Vacation type an earlier scenario may have created (name is unique).
     let vacation = await db.orm.public.LeaveType.where({
       name: 'Vacation',
     }).first();
@@ -312,5 +426,61 @@ describe('Periods lock (e2e)', () => {
       .get(`/api/v1/periods/${period.id}/summary`)
       .set(bearer(emp))
       .expect(403);
+  });
+
+  it('lists audit logs for HR with the pagination envelope', async () => {
+    const res = await http(app)
+      .get('/api/v1/audit/logs')
+      .set(bearer(hr))
+      .expect(200);
+    expect(res.body.total).toBeGreaterThan(0);
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect(typeof res.body.items[0].at).toBe('string');
+  });
+
+  it('filters by entity, action and actorId', async () => {
+    const byEntity = await http(app)
+      .get('/api/v1/audit/logs?entity=pay_period&action=period.locked')
+      .set(bearer(hr))
+      .expect(200);
+    expect(byEntity.body.total).toBeGreaterThan(0);
+    for (const row of byEntity.body.items) {
+      expect(row.entity).toBe('pay_period');
+      expect(row.action).toBe('period.locked');
+    }
+
+    const byActor = await http(app)
+      .get(`/api/v1/audit/logs?actorId=${people.users.hr.id}`)
+      .set(bearer(hr))
+      .expect(200);
+    for (const row of byActor.body.items) {
+      expect(row.actorId).toBe(people.users.hr.id);
+    }
+  });
+
+  it('filters by inclusive date range', async () => {
+    const wide = await http(app)
+      .get('/api/v1/audit/logs?from=2020-01-01&to=2100-01-01')
+      .set(bearer(hr))
+      .expect(200);
+    expect(wide.body.total).toBeGreaterThan(0);
+
+    const future = await http(app)
+      .get('/api/v1/audit/logs?from=2999-01-01&to=2999-01-31')
+      .set(bearer(hr))
+      .expect(200);
+    expect(future.body.total).toBe(0);
+    expect(future.body.items).toEqual([]);
+
+    await http(app)
+      .get('/api/v1/audit/logs?from=2026-02-01&to=2026-01-01')
+      .set(bearer(hr))
+      .expect(400);
+  });
+
+  it('denies audit read to employee, manager and payroll', async () => {
+    for (const actor of [emp, mgrA, payroll]) {
+      await http(app).get('/api/v1/audit/logs').set(bearer(actor)).expect(403);
+    }
   });
 });

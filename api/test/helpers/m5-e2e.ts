@@ -118,6 +118,7 @@ export async function seedAttendanceDay(
       timezone: 'Asia/Manila',
     },
     status,
+    workedMinutes,
   });
 }
 
