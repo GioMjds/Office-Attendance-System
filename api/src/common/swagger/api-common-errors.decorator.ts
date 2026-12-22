@@ -1,19 +1,9 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiResponse } from '@nestjs/swagger';
 
-/**
- * Documents the standard error envelope (`{ statusCode, code, message,
- * details? }`, produced by AllExceptionsFilter) for the given statuses.
- * Applied at controller level so every operation inherits the responses;
- * resource-specific stable codes (e.g. EMPLOYEE_NOT_FOUND) are catalogued
- * in the OpenAPI description in main.ts.
- */
 export type ApiErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429;
 
-const ERROR_EXAMPLES: Record<
-  ApiErrorStatus,
-  { code: string; message: string; description: string }
-> = {
+const ERROR_EXAMPLES = {
   400: {
     code: 'BAD_REQUEST',
     message: 'Validation failed: ...',
@@ -38,7 +28,8 @@ const ERROR_EXAMPLES: Record<
   409: {
     code: 'CONFLICT',
     message: 'You already have an open clock-in.',
-    description: 'State conflict (stable code in the body identifies the rule).',
+    description:
+      'State conflict (stable code in the body identifies the rule).',
   },
   422: {
     code: 'UNPROCESSABLE_ENTITY',
@@ -50,7 +41,10 @@ const ERROR_EXAMPLES: Record<
     message: 'ThrottlerException: Too Many Requests',
     description: 'Rate limit exceeded (per IP per route).',
   },
-};
+} satisfies Record<
+  ApiErrorStatus,
+  { code: string; message: string; description: string }
+>;
 
 export function ApiCommonErrors(...statuses: ApiErrorStatus[]) {
   return applyDecorators(

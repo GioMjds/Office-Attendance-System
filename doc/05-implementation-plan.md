@@ -28,15 +28,15 @@
 
 ## 2. Timeline at a glance
 
-| Milestone | Scope                                        | Dates                   | Est. hours |
-| --------- | -------------------------------------------- | ----------------------- | ---------- |
-| **M0** ✅ | Project setup and tooling                    | Wed Dec 16 – Fri Dec 18 | 5          |
-| **M1** ✅ | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
-| **M2** ✅ | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
-| **M3** ✅ | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
-| **M4** ✅ | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
-| **M5** ✅ | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
-| **M6** ✅ | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
+| Milestone   | Scope                                        | Dates                   | Est. hours |
+| ----------- | -------------------------------------------- | ----------------------- | ---------- |
+| **M0** ✅   | Project setup and tooling                    | Wed Dec 16 – Fri Dec 18 | 5          |
+| **M1** ✅   | Foundations: config, database, time, access  | Mon Dec 21 – Wed Dec 30 | 14         |
+| **M2** ✅   | Auth, employees, audit skeleton              | Thu Dec 31 – Wed Jan 6  | 12         |
+| **M3** ✅   | Schedules and attendance                     | Thu Jan 7 – Thu Jan 14  | 14         |
+| **M4** ✅   | Leave                                        | Fri Jan 15 – Thu Jan 21 | 12         |
+| **M5** ✅   | Pay periods, export, audit endpoints         | Fri Jan 22 – Wed Jan 27 | 9          |
+| **M6** ✅   | Hardening, authz matrix, scenario test, docs | Thu Jan 28 – Fri Jan 29 | 6          |
 | **Gate** ✅ | MVP exit review, go/no-go for Phase 2        | Fri Jan 29              | —          |
 
 Weekly checkpoint (15 minutes, Fridays): what is done, what slipped, what to cut (see section 12).
@@ -50,6 +50,7 @@ Weekly checkpoint (15 minutes, Fridays): what is done, what slipped, what to cut
 Steps:
 
 1. Create the project (PowerShell, e.g. under `D:\dev`):
+
    ```powershell
    cd D:\dev
    npm i -g @nestjs/cli
@@ -57,8 +58,10 @@ Steps:
    cd oas-api
    git init
    ```
+
 2. Install dependencies from `04-libraries.md`.
 3. Add `docker-compose.yml` with two Postgres services, dev (port 5432) and test (port 5433):
+
    ```yaml
    services:
      db:
@@ -79,6 +82,7 @@ Steps:
    volumes:
      db_data:
    ```
+
 4. Add `.env.example` (never commit `.env`): `DATABASE_URL`, `TEST_DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `APP_TIMEZONE_DEFAULT`.
 5. Set up ESLint + Prettier rules, Husky + lint-staged pre-commit.
 6. Add GitHub Actions workflow: install, lint, unit tests (e2e is added in M2 with the Postgres service container).

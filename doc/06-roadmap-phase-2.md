@@ -8,14 +8,21 @@ Each phase is one week and ends with a tagged release (`v0.2.0`, `v0.3.0`, ...).
 
 ## 2. Timeline at a glance
 
-| Phase    | Scope                               | Dates                   |
-| -------- | ----------------------------------- | ----------------------- |
-| **P2.1** | Corrections (employee-initiated)    | Mon Feb 1 – Fri Feb 5   |
-| **P2.2** | Validations and edge-case hardening | Mon Feb 8 – Fri Feb 12  |
-| **P2.3** | Testing depth                       | Mon Feb 15 – Fri Feb 19 |
-| **P2.4** | Geofencing and location policy      | Mon Feb 22 – Fri Feb 26 |
-| **P2.5** | Notifications                       | Mon Mar 1 – Fri Mar 5   |
-| **P2.6** | Frontend thin slice                 | Mon Mar 8 – Fri Mar 19  |
+| Phase       | Scope                               | Dates                   |
+| ----------- | ----------------------------------- | ----------------------- |
+| **P2.1** ✅ | Corrections (employee-initiated)    | Mon Feb 1 – Fri Feb 5   |
+| **P2.2**    | Validations and edge-case hardening | Mon Feb 8 – Fri Feb 12  |
+| **P2.3**    | Testing depth                       | Mon Feb 15 – Fri Feb 19 |
+| **P2.4**    | Geofencing and location policy      | Mon Feb 22 – Fri Feb 26 |
+| **P2.5**    | Notifications                       | Mon Mar 1 – Fri Mar 5   |
+| **P2.6**    | Frontend thin slice                 | Mon Mar 8 – Fri Mar 19  |
+
+## Current status (updated as of 2026-12-22)
+
+- **P2.1 Corrections — done (T1–T8).** `corrections` module shipped: employee filing (14-day window, reason required, one pending per day, locked-period rejection), manager/HR approve–reject with decision-time eligibility re-derivation, approval inserts `source = correction` punches atomically and recomputes the day via the `correction.approved` event, requester/HR cancel, scope-filtered list/get, audit entries on decisions/cancels only. Permissions `correction:request/read/approve/cancel` granted (payroll: none).
+- **Tests:** domain spec (22 cases) + corrections e2e (18 scenarios incl. races, locked periods, HR fallback, read scoping) + 5 authorization-matrix rows. Unit 118/118 and e2e 521/521 green; lint/build clean.
+- **Pending:** manual `v0.2.0` tag to close the phase.
+- **Next:** P2.2 Validations and edge-case hardening.
 
 The frontend can be pulled forward if you want something visual earlier; the API is already usable from Swagger.
 

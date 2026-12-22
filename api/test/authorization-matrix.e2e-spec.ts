@@ -46,6 +46,10 @@ interface MatrixCtx {
   reqReadStranger: string;
   reqDecide: Record<string, string>;
   reqCancel: Record<string, string>;
+  corrReadSelf: string;
+  corrReadStranger: string;
+  corrDecide: Record<string, string>;
+  corrCancel: Record<string, string>;
   openPeriodId: string;
   lockedPeriodId: string;
 }
@@ -483,6 +487,61 @@ const MATRIX: MatrixRow[] = [
       superAll: 200,
     },
   },
+  {
+    key: 'POST /corrections/requests',
+    send: () => ({
+      method: 'POST',
+      path: `${P}/corrections/requests`,
+      body: {},
+    }),
+    expect: staffOnly(400),
+  },
+  {
+    key: 'GET /corrections/requests',
+    send: () => ({ method: 'GET', path: `${P}/corrections/requests` }),
+    expect: staffOnly(200),
+  },
+  {
+    key: 'GET /corrections/requests/:id',
+    send: (ctx, persona) => ({
+      method: 'GET',
+      path: `${P}/corrections/requests/${persona.targetId === ctx.selfId ? ctx.corrReadSelf : ctx.corrReadStranger}`,
+    }),
+    expect: { ...scopedRead(200, 404), payrollView: DENIED },
+  },
+  {
+    key: 'PATCH /corrections/requests/:id/decide',
+    send: (ctx, persona) => ({
+      method: 'PATCH',
+      path: `${P}/corrections/requests/${ctx.corrDecide[persona.name] ?? ctx.corrReadSelf}/decide`,
+      body: { decision: 'reject' },
+    }),
+    expect: {
+      employeeSelf: DENIED, // no correction:approve (guard)
+      employeeStranger: DENIED,
+      managerReport: 200, // current manager of the requester
+      managerStranger: DENIED, // FORBIDDEN_CORRECTION_DECISION
+      hrAll: 200,
+      payrollView: DENIED,
+      superAll: 200,
+    },
+  },
+  {
+    key: 'POST /corrections/requests/:id/cancel',
+    send: (ctx, persona) => ({
+      method: 'POST',
+      path: `${P}/corrections/requests/${ctx.corrCancel[persona.name] ?? ctx.corrReadSelf}/cancel`,
+    }),
+    expect: {
+      employeeSelf: 200, // owner cancels own pending request
+      employeeStranger: 404, // hidden out of scope
+      managerReport: DENIED, // visible, but only owner/HR may cancel
+      managerStranger: 404, // hidden out of scope
+      hrAll: 200,
+      payrollView: DENIED, // no correction:cancel (guard)
+      superAll: 200,
+    },
+  },
 
   {
     key: 'POST /periods',
@@ -505,7 +564,10 @@ const MATRIX: MatrixRow[] = [
   {
     key: 'GET /periods/:id',
     variant: 'open period',
-    send: (ctx) => ({ method: 'GET', path: `${P}/periods/${ctx.openPeriodId}` }),
+    send: (ctx) => ({
+      method: 'GET',
+      path: `${P}/periods/${ctx.openPeriodId}`,
+    }),
     expect: {
       employeeSelf: DENIED,
       employeeStranger: DENIED,
@@ -659,23 +721,132 @@ describe('Authorization matrix (e2e, M6)', () => {
       startDate: string,
       endDate: string,
       days: number,
-    ) => seedPendingLeave(app, employeeId, leaveType.id, startDate, endDate, days);
+    ) =>
+      seedPendingLeave(app, employeeId, leaveType.id, startDate, endDate, days);
 
-    const reqReadSelf = await pending(u.empA1.id, '2026-03-02', '2026-03-03', 2);
-    const reqReadStranger = await pending(u.empB1.id, '2026-03-02', '2026-03-03', 2);
-    const reqDecideManagerReport = await pending(u.empA1.id, '2026-03-09', '2026-03-10', 2);
-    const reqDecideManagerStranger = await pending(u.empB1.id, '2026-03-09', '2026-03-10', 2);
-    const reqDecideHr = await pending(u.empA1.id, '2026-03-16', '2026-03-16', 1);
-    const reqDecideSuper = await pending(u.empB1.id, '2026-03-16', '2026-03-16', 1);
-    const reqCancelEmployee = await pending(u.empA1.id, '2026-03-23', '2026-03-23', 1);
-    const reqCancelStranger = await pending(u.empB1.id, '2026-03-23', '2026-03-23', 1);
-    const reqCancelManagerReport = await pending(u.empA1.id, '2026-03-24', '2026-03-24', 1);
-    const reqCancelHr = await pending(u.empB1.id, '2026-03-24', '2026-03-24', 1);
-    const reqCancelSuper = await pending(u.empA1.id, '2026-03-25', '2026-03-25', 1);
+    const reqReadSelf = await pending(
+      u.empA1.id,
+      '2026-03-02',
+      '2026-03-03',
+      2,
+    );
+    const reqReadStranger = await pending(
+      u.empB1.id,
+      '2026-03-02',
+      '2026-03-03',
+      2,
+    );
+    const reqDecideManagerReport = await pending(
+      u.empA1.id,
+      '2026-03-09',
+      '2026-03-10',
+      2,
+    );
+    const reqDecideManagerStranger = await pending(
+      u.empB1.id,
+      '2026-03-09',
+      '2026-03-10',
+      2,
+    );
+    const reqDecideHr = await pending(
+      u.empA1.id,
+      '2026-03-16',
+      '2026-03-16',
+      1,
+    );
+    const reqDecideSuper = await pending(
+      u.empB1.id,
+      '2026-03-16',
+      '2026-03-16',
+      1,
+    );
+    const reqCancelEmployee = await pending(
+      u.empA1.id,
+      '2026-03-23',
+      '2026-03-23',
+      1,
+    );
+    const reqCancelStranger = await pending(
+      u.empB1.id,
+      '2026-03-23',
+      '2026-03-23',
+      1,
+    );
+    const reqCancelManagerReport = await pending(
+      u.empA1.id,
+      '2026-03-24',
+      '2026-03-24',
+      1,
+    );
+    const reqCancelHr = await pending(
+      u.empB1.id,
+      '2026-03-24',
+      '2026-03-24',
+      1,
+    );
+    const reqCancelSuper = await pending(
+      u.empA1.id,
+      '2026-03-25',
+      '2026-03-25',
+      1,
+    );
+
+    // Corrections fixtures (P2.1): schedule assignments covering the seeded
+    // December workDates so decide() eligibility re-derivation passes
+    // (proposed times are before the fixed matrix clock, 2026-01-05).
+    const corrTemplate = await db.orm.public.ShiftTemplate.create({
+      name: 'Matrix Regular',
+      startTime: '09:00',
+      endTime: '18:00',
+      crossesMidnight: false,
+      graceMinutes: 10,
+      breakMinutes: 60,
+      workingDays: [1, 2, 3, 4, 5],
+    });
+    for (const employeeId of [u.empA1.id, u.empB1.id]) {
+      await db.orm.public.ScheduleAssignment.create({
+        employeeId,
+        shiftTemplateId: corrTemplate.id,
+        effectiveFrom: '2025-12-01',
+      });
+    }
+    const corrPending = (employeeId: string, workDate: string) =>
+      db.orm.public.CorrectionRequest.create({
+        employeeId,
+        workDate,
+        proposedIn: new Date(`${workDate}T01:00:00.000Z`),
+        proposedOut: new Date(`${workDate}T10:00:00.000Z`),
+        reason: 'Matrix correction',
+        status: 'pending',
+      });
+    const corrReadSelf = await corrPending(u.empA1.id, '2025-12-29');
+    const corrReadStranger = await corrPending(u.empB1.id, '2025-12-29');
+    const corrDecideManagerReport = await corrPending(u.empA1.id, '2025-12-30');
+    const corrDecideManagerStranger = await corrPending(
+      u.empB1.id,
+      '2025-12-30',
+    );
+    const corrDecideHr = await corrPending(u.empA1.id, '2026-01-02');
+    const corrDecideSuper = await corrPending(u.empB1.id, '2026-01-02');
+    const corrCancelEmployee = await corrPending(u.empA1.id, '2025-12-23');
+    const corrCancelStranger = await corrPending(u.empB1.id, '2025-12-23');
+    const corrCancelManagerReport = await corrPending(u.empA1.id, '2025-12-24');
+    const corrCancelHr = await corrPending(u.empB1.id, '2025-12-24');
+    const corrCancelSuper = await corrPending(u.empA1.id, '2025-12-25');
 
     const hrToken = mintAccessToken(u.hr.id, 'hr');
-    const openPeriod = await createPeriod(app, hrToken, '2026-01-01', '2026-01-31');
-    const lockedPeriod = await createPeriod(app, hrToken, '2026-02-01', '2026-02-28');
+    const openPeriod = await createPeriod(
+      app,
+      hrToken,
+      '2026-01-01',
+      '2026-01-31',
+    );
+    const lockedPeriod = await createPeriod(
+      app,
+      hrToken,
+      '2026-02-01',
+      '2026-02-28',
+    );
     await lockPeriod(app, hrToken, lockedPeriod.id);
 
     ctx = {
@@ -701,6 +872,22 @@ describe('Authorization matrix (e2e, M6)', () => {
         hrAll: reqCancelHr.id,
         superAll: reqCancelSuper.id,
       },
+      corrReadSelf: corrReadSelf.id,
+      corrReadStranger: corrReadStranger.id,
+      corrDecide: {
+        managerReport: corrDecideManagerReport.id,
+        managerStranger: corrDecideManagerStranger.id,
+        hrAll: corrDecideHr.id,
+        superAll: corrDecideSuper.id,
+      },
+      corrCancel: {
+        employeeSelf: corrCancelEmployee.id,
+        employeeStranger: corrCancelStranger.id,
+        managerReport: corrCancelManagerReport.id,
+        managerStranger: corrCancelStranger.id,
+        hrAll: corrCancelHr.id,
+        superAll: corrCancelSuper.id,
+      },
       openPeriodId: openPeriod.id,
       lockedPeriodId: lockedPeriod.id,
     };
@@ -710,20 +897,32 @@ describe('Authorization matrix (e2e, M6)', () => {
     const payrollToken = mintAccessToken(u.payroll.id, 'payroll');
     const superToken = mintAccessToken(u.super.id, 'super_admin');
     personas = {
-      employeeSelf: { name: 'employeeSelf', token: empToken, targetId: u.empA1.id },
+      employeeSelf: {
+        name: 'employeeSelf',
+        token: empToken,
+        targetId: u.empA1.id,
+      },
       employeeStranger: {
         name: 'employeeStranger',
         token: empToken,
         targetId: u.empB1.id,
       },
-      managerReport: { name: 'managerReport', token: mgrToken, targetId: u.empA1.id },
+      managerReport: {
+        name: 'managerReport',
+        token: mgrToken,
+        targetId: u.empA1.id,
+      },
       managerStranger: {
         name: 'managerStranger',
         token: mgrToken,
         targetId: u.empB1.id,
       },
       hrAll: { name: 'hrAll', token: hrToken, targetId: u.empA1.id },
-      payrollView: { name: 'payrollView', token: payrollToken, targetId: u.empA1.id },
+      payrollView: {
+        name: 'payrollView',
+        token: payrollToken,
+        targetId: u.empA1.id,
+      },
       superAll: { name: 'superAll', token: superToken, targetId: u.empA1.id },
       anonymous: { name: 'anonymous', targetId: u.empA1.id },
     };

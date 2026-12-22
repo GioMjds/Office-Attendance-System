@@ -23,10 +23,14 @@ export const PERMISSIONS = [
   'period:unlock',
   'period:export',
   'audit:read',
+  'correction:request',
+  'correction:read',
+  'correction:approve',
+  'correction:cancel',
 ] as const;
+
 export type Permission = (typeof PERMISSIONS)[number];
 
-/** What the JWT strategy puts on `request.user`. Team membership is never stored here. */
 export interface AuthenticatedActor {
   employeeId: string;
   role: Role;
@@ -34,33 +38,34 @@ export interface AuthenticatedActor {
 
 const EMPLOYEE_PERMISSIONS = [
   'attendance:punch',
-  'attendance:read', // scope: self
+  'attendance:read',
   'leave:request',
-  'leave:read', // scope: self
-  'leave:cancel', // scope: own requests
-  'employees:read', // scope: self
+  'leave:read',
+  'leave:cancel',
+  'correction:request',
+  'correction:read',
+  'correction:cancel',
+  'employees:read',
 ] satisfies readonly Permission[];
 
-const MANAGER_PERMISSIONS: readonly Permission[] = [
+const MANAGER_PERMISSIONS = [
   ...EMPLOYEE_PERMISSIONS,
   'leave:approve',
-];
+  'correction:approve',
+] satisfies readonly Permission[];
 
-// Permission says WHAT you may do. ScopeService decides TO WHOM (self / team / all).
-export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
-  {
-    employee: new Set(EMPLOYEE_PERMISSIONS),
-    manager: new Set(MANAGER_PERMISSIONS),
-    hr: new Set(PERMISSIONS), // HR holds every permission
-    super_admin: new Set(PERMISSIONS), // god role today; the dynamic-RBAC module differentiates it from HR
-    payroll: new Set<Permission>([
-      'attendance:read', // scope: locked periods only
-      'employees:read', // scope: basic fields only
-      'period:export',
-    ]),
-  };
+export const ROLE_PERMISSIONS = {
+  employee: new Set(EMPLOYEE_PERMISSIONS),
+  manager: new Set(MANAGER_PERMISSIONS),
+  hr: new Set(PERMISSIONS),
+  super_admin: new Set(PERMISSIONS),
+  payroll: new Set<Permission>([
+    'attendance:read',
+    'employees:read',
+    'period:export',
+  ]),
+} as Readonly<Record<Role, ReadonlySet<Permission>>>;
 
-/** True only if the role holds every required permission (AND semantics). */
 export function hasAllPermissions(
   role: Role,
   required: readonly Permission[],

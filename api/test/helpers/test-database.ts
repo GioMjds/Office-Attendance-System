@@ -13,6 +13,7 @@ export const TEST_TABLES = [
   'audit_log',
   'leave_ledger',
   'leave_request',
+  'correction_request',
   'leave_type',
   'pay_period',
   'attendance_day',
