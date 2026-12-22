@@ -19,9 +19,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7ee9ed2fc47ba3f9de0b58aa4bfbc5d22d60e382940c13c890fc16ebd32e6f0f'>;
+  StorageHashBase<'689783129eb7a36b12c37b087972a3e4afea96aa3de5e938488d91c7f0a15021'>;
 export type ExecutionHash =
-  ExecutionHashBase<'80afaa89fb3d9dab8f231ee423d98012f6959eaa64a5f4b7cd70f7bebdeea9f4'>;
+  ExecutionHashBase<'99c005c0b80e60355ceff7f55464e41e33eb0d6c00c471b007153803e81253d5'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -295,6 +295,12 @@ type FieldTypeOverrides = {
           readonly input: 'present' | 'late' | 'absent' | 'on_leave' | 'holiday' | 'incomplete';
         };
       };
+      readonly CorrectionRequest: {
+        readonly status: {
+          readonly output: 'pending' | 'approved' | 'rejected' | 'cancelled';
+          readonly input: 'pending' | 'approved' | 'rejected' | 'cancelled';
+        };
+      };
       readonly Employee: {
         readonly role: {
           readonly output: 'employee' | 'manager' | 'hr' | 'payroll' | 'super_admin';
@@ -355,6 +361,12 @@ type ColumnTypeOverrides = {
       readonly status: {
         readonly output: 'present' | 'late' | 'absent' | 'on_leave' | 'holiday' | 'incomplete';
         readonly input: 'present' | 'late' | 'absent' | 'on_leave' | 'holiday' | 'incomplete';
+      };
+    };
+    readonly correction_request: {
+      readonly status: {
+        readonly output: 'pending' | 'approved' | 'rejected' | 'cancelled';
+        readonly input: 'pending' | 'approved' | 'rejected' | 'cancelled';
       };
     };
     readonly employee: {
@@ -438,6 +450,23 @@ export namespace Models {
     actor: public_Employee | null;
     readonly [RelationKeys]?: 'actor';
   };
+  export type public_CorrectionRequest = {
+    approverId: FieldOutputTypes['public']['CorrectionRequest']['approverId'];
+    createdAt: FieldOutputTypes['public']['CorrectionRequest']['createdAt'];
+    decidedAt: FieldOutputTypes['public']['CorrectionRequest']['decidedAt'];
+    decisionNote: FieldOutputTypes['public']['CorrectionRequest']['decisionNote'];
+    employeeId: FieldOutputTypes['public']['CorrectionRequest']['employeeId'];
+    id: FieldOutputTypes['public']['CorrectionRequest']['id'];
+    proposedIn: FieldOutputTypes['public']['CorrectionRequest']['proposedIn'];
+    proposedOut: FieldOutputTypes['public']['CorrectionRequest']['proposedOut'];
+    reason: FieldOutputTypes['public']['CorrectionRequest']['reason'];
+    status: FieldOutputTypes['public']['CorrectionRequest']['status'];
+    updatedAt: FieldOutputTypes['public']['CorrectionRequest']['updatedAt'];
+    workDate: FieldOutputTypes['public']['CorrectionRequest']['workDate'];
+    approver: public_Employee | null;
+    employee: public_Employee;
+    readonly [RelationKeys]?: 'approver' | 'employee';
+  };
   export type public_Department = {
     createdAt: FieldOutputTypes['public']['Department']['createdAt'];
     id: FieldOutputTypes['public']['Department']['id'];
@@ -466,6 +495,8 @@ export namespace Models {
     adjustedPunches: public_Punch[];
     attendanceDays: public_AttendanceDay[];
     auditEntries: public_AuditLog[];
+    correctionRequests: public_CorrectionRequest[];
+    decidedCorrections: public_CorrectionRequest[];
     decidedLeaveRequests: public_LeaveRequest[];
     department: public_Department | null;
     leaveLedgerEntries: public_LeaveLedger[];
@@ -481,6 +512,8 @@ export namespace Models {
       | 'adjustedPunches'
       | 'attendanceDays'
       | 'auditEntries'
+      | 'correctionRequests'
+      | 'decidedCorrections'
       | 'decidedLeaveRequests'
       | 'department'
       | 'leaveLedgerEntries'
@@ -630,6 +663,7 @@ export declare const models: {
   public: {
     AttendanceDay: Models.public_AttendanceDay;
     AuditLog: Models.public_AuditLog;
+    CorrectionRequest: Models.public_CorrectionRequest;
     Department: Models.public_Department;
     Employee: Models.public_Employee;
     Holiday: Models.public_Holiday;
@@ -880,6 +914,154 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'audit_log';
                     readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'employee';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly correction_request: {
+              columns: {
+                readonly approver_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly decided_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly decision_note: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 500 };
+                  readonly many: false;
+                };
+                readonly employee_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly proposed_in: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly proposed_out: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 500 };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'pending'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly work_date: {
+                  readonly dataType: 'pg/date';
+                  readonly codecId: 'pg/date-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'correction_one_pending_per_day_6fe35ae6';
+                  readonly prefix: 'correction_one_pending_per_day';
+                  readonly columns: readonly ['employee_id', 'work_date'];
+                  readonly where: "(status = 'pending')";
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'correction_request_approver_id_idx_086aece6';
+                  readonly prefix: 'correction_request_approver_id_idx';
+                  readonly columns: readonly ['approver_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'correction_request_employee_id_idx_a830a6c3';
+                  readonly prefix: 'correction_request_employee_id_idx';
+                  readonly columns: readonly ['employee_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'correction_request_employee_id_work_date_idx_9a1b893f';
+                  readonly prefix: 'correction_request_employee_id_work_date_idx';
+                  readonly columns: readonly ['employee_id', 'work_date'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'correction_request_status_idx_e98638ab';
+                  readonly prefix: 'correction_request_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'correction_request';
+                    readonly columns: readonly ['approver_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'employee';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'correction_request';
+                    readonly columns: readonly ['employee_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -2064,6 +2246,10 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly CorrectionStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['pending', 'approved', 'rejected', 'cancelled'];
+            };
             readonly DayStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -2157,6 +2343,10 @@ type ContractBase = Omit<
       readonly model: 'AttendanceDay';
     };
     readonly audit_log: { readonly namespace: 'public' & NamespaceId; readonly model: 'AuditLog' };
+    readonly correction_request: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CorrectionRequest';
+    };
     readonly department: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Department';
@@ -2380,6 +2570,130 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly CorrectionRequest: {
+            readonly fields: {
+              readonly approverId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly decidedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly decisionNote: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 500 };
+                };
+              };
+              readonly employeeId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly proposedIn: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly proposedOut: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 500 };
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly workDate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
+              };
+            };
+            readonly relations: {
+              readonly approver: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Employee';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['approverId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly employee: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Employee';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['employeeId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'correction_request';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly approverId: { readonly column: 'approver_id' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly decidedAt: { readonly column: 'decided_at' };
+                readonly decisionNote: { readonly column: 'decision_note' };
+                readonly employeeId: { readonly column: 'employee_id' };
+                readonly id: { readonly column: 'id' };
+                readonly proposedIn: { readonly column: 'proposed_in' };
+                readonly proposedOut: { readonly column: 'proposed_out' };
+                readonly reason: { readonly column: 'reason' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+                readonly workDate: { readonly column: 'work_date' };
+              };
+            };
+          };
           readonly Department: {
             readonly fields: {
               readonly createdAt: {
@@ -2567,6 +2881,28 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['actorId'];
+                };
+              };
+              readonly correctionRequests: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CorrectionRequest';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['employeeId'];
+                };
+              };
+              readonly decidedCorrections: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CorrectionRequest';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['approverId'];
                 };
               };
               readonly decidedLeaveRequests: {
@@ -3600,6 +3936,15 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly CorrectionStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'pending' },
+              { readonly name: 'APPROVED'; readonly value: 'approved' },
+              { readonly name: 'REJECTED'; readonly value: 'rejected' },
+              { readonly name: 'CANCELLED'; readonly value: 'cancelled' },
+            ];
+          };
           readonly DayStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -3671,6 +4016,12 @@ type ContractBase = Omit<
           };
         };
         readonly enumMemberTypes?: {
+          readonly CorrectionStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'pending' },
+            { readonly name: 'APPROVED'; readonly value: 'approved' },
+            { readonly name: 'REJECTED'; readonly value: 'rejected' },
+            { readonly name: 'CANCELLED'; readonly value: 'cancelled' },
+          ];
           readonly DayStatus: readonly [
             { readonly name: 'PRESENT'; readonly value: 'present' },
             { readonly name: 'LATE'; readonly value: 'late' },
@@ -3801,6 +4152,43 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'audit_log';
             readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'correction_request';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'correction_request';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'correction_request';
+            readonly field: 'updated_at';
             readonly namespace: 'public';
           };
         },

@@ -12,6 +12,10 @@
       "model": "AuditLog",
       "namespace": "public"
     },
+    "correction_request": {
+      "model": "CorrectionRequest",
+      "namespace": "public"
+    },
     "department": {
       "model": "Department",
       "namespace": "public"
@@ -65,6 +69,27 @@
     "namespaces": {
       "public": {
         "enum": {
+          "CorrectionStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PENDING",
+                "value": "pending"
+              },
+              {
+                "name": "APPROVED",
+                "value": "approved"
+              },
+              {
+                "name": "REJECTED",
+                "value": "rejected"
+              },
+              {
+                "name": "CANCELLED",
+                "value": "cancelled"
+              }
+            ]
+          },
           "DayStatus": {
             "codecId": "pg/text@1",
             "members": [
@@ -509,6 +534,197 @@
               "table": "audit_log"
             }
           },
+          "CorrectionRequest": {
+            "fields": {
+              "approverId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "decidedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "decisionNote": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 500
+                  }
+                }
+              },
+              "employeeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "proposedIn": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "proposedOut": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "reason": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 500
+                  }
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "CorrectionStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "workDate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "approver": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "approverId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Employee",
+                  "namespace": "public"
+                }
+              },
+              "employee": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "employeeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Employee",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "approverId": {
+                  "column": "approver_id"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "decidedAt": {
+                  "column": "decided_at"
+                },
+                "decisionNote": {
+                  "column": "decision_note"
+                },
+                "employeeId": {
+                  "column": "employee_id"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "proposedIn": {
+                  "column": "proposed_in"
+                },
+                "proposedOut": {
+                  "column": "proposed_out"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                },
+                "workDate": {
+                  "column": "work_date"
+                }
+              },
+              "namespaceId": "public",
+              "table": "correction_request"
+            }
+          },
           "Department": {
             "fields": {
               "createdAt": {
@@ -785,6 +1001,36 @@
                 },
                 "to": {
                   "model": "AuditLog",
+                  "namespace": "public"
+                }
+              },
+              "correctionRequests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "employeeId"
+                  ]
+                },
+                "to": {
+                  "model": "CorrectionRequest",
+                  "namespace": "public"
+                }
+              },
+              "decidedCorrections": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "approverId"
+                  ]
+                },
+                "to": {
+                  "model": "CorrectionRequest",
                   "namespace": "public"
                 }
               },
@@ -2683,6 +2929,216 @@
               },
               "uniques": []
             },
+            "correction_request": {
+              "checks": [
+                {
+                  "expression": "proposed_in IS NOT NULL OR proposed_out IS NOT NULL",
+                  "name": "correction_at_least_one_side_9e8be4b3",
+                  "prefix": "correction_at_least_one_side"
+                },
+                {
+                  "expression": "status NOT IN ('approved', 'rejected') OR (approver_id IS NOT NULL AND decided_at IS NOT NULL)",
+                  "name": "correction_decision_complete_6b35dd70",
+                  "prefix": "correction_decision_complete"
+                },
+                {
+                  "expression": "proposed_in IS NULL OR proposed_out IS NULL OR proposed_out > proposed_in",
+                  "name": "correction_pair_ordered_f73bf052",
+                  "prefix": "correction_pair_ordered"
+                },
+                {
+                  "expression": "\"status\" IN ('pending', 'approved', 'rejected', 'cancelled')",
+                  "name": "correction_request_status_check_fc16580c",
+                  "prefix": "correction_request_status_check"
+                }
+              ],
+              "columns": {
+                "approver_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "decided_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "decision_note": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 500
+                  }
+                },
+                "employee_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "proposed_in": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "proposed_out": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "reason": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 500
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "pending"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CorrectionStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "work_date": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "correction_request_approver_id_idx_086aece6"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "approver_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "correction_request"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "employee"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "correction_request_employee_id_idx_a830a6c3"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "employee_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "correction_request"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "employee"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "employee_id",
+                    "work_date"
+                  ],
+                  "name": "correction_one_pending_per_day_6fe35ae6",
+                  "prefix": "correction_one_pending_per_day",
+                  "unique": true,
+                  "where": "(status = 'pending')"
+                },
+                {
+                  "columns": [
+                    "approver_id"
+                  ],
+                  "name": "correction_request_approver_id_idx_086aece6",
+                  "prefix": "correction_request_approver_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "employee_id"
+                  ],
+                  "name": "correction_request_employee_id_idx_a830a6c3",
+                  "prefix": "correction_request_employee_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "employee_id",
+                    "work_date"
+                  ],
+                  "name": "correction_request_employee_id_work_date_idx_9a1b893f",
+                  "prefix": "correction_request_employee_id_work_date_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status"
+                  ],
+                  "name": "correction_request_status_idx_e98638ab",
+                  "prefix": "correction_request_status_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "department": {
               "columns": {
                 "created_at": {
@@ -4383,6 +4839,15 @@
             }
           },
           "valueSet": {
+            "CorrectionStatus": {
+              "kind": "valueSet",
+              "values": [
+                "pending",
+                "approved",
+                "rejected",
+                "cancelled"
+              ]
+            },
             "DayStatus": {
               "kind": "valueSet",
               "values": [
@@ -4458,10 +4923,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7ee9ed2fc47ba3f9de0b58aa4bfbc5d22d60e382940c13c890fc16ebd32e6f0f"
+    "storageHash": "689783129eb7a36b12c37b087972a3e4afea96aa3de5e938488d91c7f0a15021"
   },
   "execution": {
-    "executionHash": "80afaa89fb3d9dab8f231ee423d98012f6959eaa64a5f4b7cd70f7bebdeea9f4",
+    "executionHash": "99c005c0b80e60355ceff7f55464e41e33eb0d6c00c471b007153803e81253d5",
     "mutations": {
       "defaults": [
         {
@@ -4532,6 +4997,52 @@
           "ref": {
             "entry": "audit_log",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "correction_request",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "correction_request",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "correction_request",
+            "field": "updated_at",
             "namespace": "public"
           }
         },
