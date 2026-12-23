@@ -7,31 +7,6 @@ import { nonEmptyPatch } from '../../common/schemas/non-empty-patch.js';
 import { uuidSchema } from '../../common/schemas/uuid.schema.js';
 import { ROLES } from '../../common/types/permissions.js';
 
-function isValidTimezone(value: string): boolean {
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export const timezoneSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .refine(isValidTimezone, 'Invalid IANA timezone');
-
-export const createOfficeSchema = z.strictObject({
-  name: nameSchema,
-  timezone: timezoneSchema,
-});
-
-export const updateOfficeSchema = createOfficeSchema
-  .partial()
-  .refine(nonEmptyPatch('Nothing to update'));
-
 export const createEmployeeSchema = z.strictObject({
   email: emailSchema,
   password: z.string().min(8).max(128),
@@ -66,14 +41,6 @@ export const listEmployeesQuerySchema = paginationQuerySchema.extend({
   departmentId: uuidSchema.optional(),
 });
 
-export const officeResponseSchema = z.object({
-  id: uuidSchema,
-  name: z.string(),
-  timezone: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-
 export const employeeResponseSchema = z.object({
   id: uuidSchema,
   email: z.string(),
@@ -90,8 +57,6 @@ export const employeeResponseSchema = z.object({
   updatedAt: z.string(),
 });
 
-export type CreateOfficeInput = z.infer<typeof createOfficeSchema>;
-export type UpdateOfficeInput = z.infer<typeof updateOfficeSchema>;
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
 export type ListEmployeesQuery = z.infer<typeof listEmployeesQuerySchema>;
