@@ -234,11 +234,13 @@ describe('Periods lock (e2e)', () => {
   });
 
   it('rejects an adjustment inside a locked period', async () => {
-    const period = await createPeriod(app, hr, '2027-01-01', '2027-01-31');
+    // A past month: the §4.1 guard rejects future-dated adjustments before
+    // the lock check, so the fixture must be in the past for DAY_LOCKED.
+    const period = await createPeriod(app, hr, '2025-12-01', '2025-12-31');
     await seedAttendanceDay(
       app,
       people.users.empA1.id,
-      '2027-01-10',
+      '2025-12-10',
       'present',
     );
     await lockPeriod(app, hr, period.id);
@@ -249,8 +251,8 @@ describe('Periods lock (e2e)', () => {
       .send({
         employeeId: people.users.empA1.id,
         type: 'in',
-        occurredAt: '2027-01-10T09:00:00.000Z',
-        workDate: '2027-01-10',
+        occurredAt: '2025-12-10T09:00:00.000Z',
+        workDate: '2025-12-10',
         reason: 'Post-lock check',
         idempotencyKey: 'post-lock-adjust-1',
       })
@@ -268,6 +270,10 @@ describe('Periods lock (e2e)', () => {
     );
     await seedOpenSession(app, people.users.empA2.id, '2026-05-31');
 
+    // Keep the seeded open session (May 31 01:00Z) inside the §4.1 16h guard
+    // so the race tests lock-vs-clock-out, not the session-length rule.
+    clock.set('2026-05-31T10:00:00Z');
+
     const [lockRes, outRes] = await Promise.all([
       http(app).post(`/api/v1/periods/${period.id}/lock`).set(bearer(hr)),
       http(app)
@@ -284,6 +290,7 @@ describe('Periods lock (e2e)', () => {
     if (outRes.status === 409) expect(lockRes.status).toBe(200);
     // If the punch won, the period is still open and a second lock succeeds.
     if (lockRes.status === 409) await lockPeriod(app, hr, period.id);
+    clock.set('2026-06-01T00:00:00Z');
   });
 
   it('exports a locked period matching the fixture byte for byte', async () => {

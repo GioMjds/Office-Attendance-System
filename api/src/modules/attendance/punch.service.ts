@@ -21,6 +21,10 @@ import type { AdjustmentInput, ClockPunchInput } from './attendance.schema.js';
 import { mapDay, mapPunch } from './attendance.utils.js';
 import { assertWorkDateUnlocked } from './domain/period-guards.js';
 import {
+  exceedsMaxSession,
+  isFutureTimestamp,
+} from './domain/punch-guards.js';
+import {
   conflict,
   notFound,
   unprocessable,
@@ -104,6 +108,11 @@ export class PunchService {
           'PUNCH_OUT_OF_ORDER',
           'Clock-out cannot precede clock-in.',
         );
+      if (exceedsMaxSession(latest.occurredAt, now))
+        throw unprocessable(
+          'SESSION_TOO_LONG',
+          'This session exceeds the 16-hour maximum. Ask HR to correct it.',
+        );
 
       await assertWorkDateUnlocked(tx, employeeId, resolvedWorkDate);
       const schedule = await this.schedules.resolveSchedule(
@@ -144,7 +153,40 @@ export class PunchService {
       const replayed = await this.replay(tx, targetId, input.idempotencyKey);
       if (replayed) return replayed;
 
+      if (isFutureTimestamp(occurredAt, this.clock.now()))
+        throw unprocessable(
+          'PUNCH_TIME_IN_FUTURE',
+          'Adjustment time cannot be in the future.',
+        );
+
       const wd = input.workDate;
+      const dayPunches = await tx.orm.public.Punch.where({
+        employeeId: targetId,
+        workDate: wd,
+      })
+        .orderBy((p) => p.occurredAt.asc())
+        .all();
+      const counterpart =
+        input.type === 'out'
+          ? [...dayPunches]
+              .reverse()
+              .find(
+                (p) => p.type === 'in' && p.occurredAt < occurredAt,
+              )
+          : dayPunches.find(
+              (p) => p.type === 'out' && p.occurredAt > occurredAt,
+            );
+      if (
+        counterpart &&
+        ((input.type === 'out' &&
+          exceedsMaxSession(counterpart.occurredAt, occurredAt)) ||
+          (input.type === 'in' &&
+            exceedsMaxSession(occurredAt, counterpart.occurredAt)))
+      )
+        throw unprocessable(
+          'SESSION_TOO_LONG',
+          'This adjustment would create a session over the 16-hour maximum.',
+        );
       const schedule = await this.schedules.resolveSchedule(targetId, wd, tx);
       const existingDay = await tx.orm.public.AttendanceDay.where({
         employeeId: targetId,

@@ -234,6 +234,9 @@ describe('Attendance (e2e)', () => {
     expect(adjIn.body.day.status).toBe('present');
     expect(adjIn.body.day.workedMinutes).toBe(0);
 
+    // §4.1: HR adjustments may not be future-dated — move the clock to the
+    // clock-out time before posting it.
+    clock.set('2026-01-07T10:00:00Z');
     const adjOut = await http()
       .post('/api/v1/attendance/adjustments')
       .set(bearer(hr))
@@ -247,6 +250,36 @@ describe('Attendance (e2e)', () => {
       })
       .expect(201);
     expect(adjOut.body.day.workedMinutes).toBe(540);
+
+    const future = await http()
+      .post('/api/v1/attendance/adjustments')
+      .set(bearer(hr))
+      .send({
+        employeeId: people.users.empA1.id,
+        type: 'in',
+        occurredAt: '2026-01-07T11:00:00Z',
+        workDate: '2026-01-07',
+        reason: 'Future-dated adjustment',
+        idempotencyKey: 'adj-future-1',
+      });
+    expect(future.status).toBe(422);
+    expect(future.body.code).toBe('PUNCH_TIME_IN_FUTURE');
+
+    // §4.1: an adjustment completing a >16h session is rejected.
+    clock.set('2026-01-07T18:00:00Z'); // 17h after the 01:00Z in-punch
+    const tooLong = await http()
+      .post('/api/v1/attendance/adjustments')
+      .set(bearer(hr))
+      .send({
+        employeeId: people.users.empA1.id,
+        type: 'out',
+        occurredAt: '2026-01-07T18:00:00Z',
+        workDate: '2026-01-07',
+        reason: 'Too long',
+        idempotencyKey: 'adj-too-long-1',
+      });
+    expect(tooLong.status).toBe(422);
+    expect(tooLong.body.code).toBe('SESSION_TOO_LONG');
 
     const rows = await auditRowsFor(adjOut.body.punch.id as string);
     expect(rows).toHaveLength(1);
@@ -331,5 +364,14 @@ describe('Attendance (e2e)', () => {
     const res = await punch(empA1, 'clock-in', 'locked-1');
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('DAY_LOCKED');
+  });
+
+  it('clock-out after more than 16h open session → 422 SESSION_TOO_LONG', async () => {
+    clock.set('2026-01-09T01:00:00Z'); // Fri 09:00 Manila
+    await punch(empA1, 'clock-in', 'max-in-1').expect(200);
+    clock.set('2026-01-09T18:00:01Z'); // 17h later
+    const res = await punch(empA1, 'clock-out', 'max-out-1');
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('SESSION_TOO_LONG');
   });
 });
