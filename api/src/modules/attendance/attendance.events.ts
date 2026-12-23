@@ -7,3 +7,8 @@ export interface PunchRecordedPayload {
 export interface AdjustmentRecordedPayload extends PunchRecordedPayload {
   adjustedById: string;
 }
+
+export interface IncompleteDayPayload extends Omit<
+  PunchRecordedPayload,
+  'punchId'
+> {}

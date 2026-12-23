@@ -77,6 +77,19 @@ enum PeriodStatus {
   EXPORTED = "exported"
 }
 
+enum NotificationType {
+  @@type("pg/text@1")
+  LEAVE_REQUESTED = "leave.requested"
+  LEAVE_APPROVED = "leave.approved"
+  LEAVE_REJECTED = "leave.rejected"
+  LEAVE_CANCELLED = "leave.cancelled"
+  CORRECTION_REQUESTED = "correction.requested"
+  CORRECTION_APPROVED = "correction.approved"
+  CORRECTION_REJECTED = "correction.rejected"
+  CORRECTION_CANCELLED = "correction.cancelled"
+  ATTENDANCE_INCOMPLETE = "attendance.incomplete"
+}
+
 type ShiftSnapshot {
   shiftTemplateId String
   name            String
@@ -149,6 +162,7 @@ model Employee {
   leaveLedgerEntries   LeaveLedger[]
   auditEntries         AuditLog[]
   lockedPeriods        PayPeriod[]          @relation("PeriodLocker")
+  notifications        Notification[]       @relation("NotificationRecipient")
 
   @@check(expression: sql`manager_id IS NULL OR manager_id <> id`, name: "employee_manager_not_self")
   @@check(expression: sql`email = lower(email)`, name: "employee_email_lowercase")
@@ -394,4 +408,21 @@ model AuditLog {
   @@index([actorId, at])
   @@index([at])
   @@map("audit_log")
+}
+
+model Notification {
+  id          Uuid               @id @onCreate(uuid(7))
+  recipientId Uuid               @map("recipient_id")
+  type        NotificationType
+  payload     Jsonb
+  readAt      DateTime?          @map("read_at")
+  deliveryKey String             @unique @map("delivery_key")
+  createdAt   temporal.CreatedAt @map("created_at")
+  updatedAt   temporal.UpdatedAt @map("updated_at")
+
+  recipient   Employee           @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+
+  @@index([recipientId, readAt])
+  @@index([recipientId, createdAt])
+  @@map("notification")
 }

@@ -19,9 +19,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'689783129eb7a36b12c37b087972a3e4afea96aa3de5e938488d91c7f0a15021'>;
+  StorageHashBase<'37b2bb93c94703da4811d96958d2e34f50754ae023cc29731443b6198444932e'>;
 export type ExecutionHash =
-  ExecutionHashBase<'99c005c0b80e60355ceff7f55464e41e33eb0d6c00c471b007153803e81253d5'>;
+  ExecutionHashBase<'4ce3dfc2da2526abda1619e31b69a1a58f7365b60347c2795bbeb655461c9160'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -323,6 +323,30 @@ type FieldTypeOverrides = {
           readonly input: 'pending' | 'approved' | 'rejected' | 'cancelled';
         };
       };
+      readonly Notification: {
+        readonly type: {
+          readonly output:
+            | 'leave.requested'
+            | 'leave.approved'
+            | 'leave.rejected'
+            | 'leave.cancelled'
+            | 'correction.requested'
+            | 'correction.approved'
+            | 'correction.rejected'
+            | 'correction.cancelled'
+            | 'attendance.incomplete';
+          readonly input:
+            | 'leave.requested'
+            | 'leave.approved'
+            | 'leave.rejected'
+            | 'leave.cancelled'
+            | 'correction.requested'
+            | 'correction.approved'
+            | 'correction.rejected'
+            | 'correction.cancelled'
+            | 'attendance.incomplete';
+        };
+      };
       readonly PayPeriod: {
         readonly status: {
           readonly output: 'open' | 'locked' | 'exported';
@@ -389,6 +413,30 @@ type ColumnTypeOverrides = {
       readonly status: {
         readonly output: 'pending' | 'approved' | 'rejected' | 'cancelled';
         readonly input: 'pending' | 'approved' | 'rejected' | 'cancelled';
+      };
+    };
+    readonly notification: {
+      readonly type: {
+        readonly output:
+          | 'leave.requested'
+          | 'leave.approved'
+          | 'leave.rejected'
+          | 'leave.cancelled'
+          | 'correction.requested'
+          | 'correction.approved'
+          | 'correction.rejected'
+          | 'correction.cancelled'
+          | 'attendance.incomplete';
+        readonly input:
+          | 'leave.requested'
+          | 'leave.approved'
+          | 'leave.rejected'
+          | 'leave.cancelled'
+          | 'correction.requested'
+          | 'correction.approved'
+          | 'correction.rejected'
+          | 'correction.cancelled'
+          | 'attendance.incomplete';
       };
     };
     readonly pay_period: {
@@ -503,6 +551,7 @@ export namespace Models {
     leaveRequests: public_LeaveRequest[];
     lockedPeriods: public_PayPeriod[];
     manager: public_Employee | null;
+    notifications: public_Notification[];
     office: public_Office;
     punches: public_Punch[];
     refreshTokens: public_RefreshToken[];
@@ -520,6 +569,7 @@ export namespace Models {
       | 'leaveRequests'
       | 'lockedPeriods'
       | 'manager'
+      | 'notifications'
       | 'office'
       | 'punches'
       | 'refreshTokens'
@@ -581,6 +631,18 @@ export namespace Models {
     ledger: public_LeaveLedger[];
     requests: public_LeaveRequest[];
     readonly [RelationKeys]?: 'ledger' | 'requests';
+  };
+  export type public_Notification = {
+    createdAt: FieldOutputTypes['public']['Notification']['createdAt'];
+    deliveryKey: FieldOutputTypes['public']['Notification']['deliveryKey'];
+    id: FieldOutputTypes['public']['Notification']['id'];
+    payload: FieldOutputTypes['public']['Notification']['payload'];
+    readAt: FieldOutputTypes['public']['Notification']['readAt'];
+    recipientId: FieldOutputTypes['public']['Notification']['recipientId'];
+    type: FieldOutputTypes['public']['Notification']['type'];
+    updatedAt: FieldOutputTypes['public']['Notification']['updatedAt'];
+    recipient: public_Employee;
+    readonly [RelationKeys]?: 'recipient';
   };
   export type public_Office = {
     createdAt: FieldOutputTypes['public']['Office']['createdAt'];
@@ -670,6 +732,7 @@ export declare const models: {
     LeaveLedger: Models.public_LeaveLedger;
     LeaveRequest: Models.public_LeaveRequest;
     LeaveType: Models.public_LeaveType;
+    Notification: Models.public_Notification;
     Office: Models.public_Office;
     PayPeriod: Models.public_PayPeriod;
     Punch: Models.public_Punch;
@@ -1730,6 +1793,97 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly notification: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly delivery_key: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly payload: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly read_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly recipient_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['delivery_key'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'notification_recipient_id_created_at_idx_fb9c4b0b';
+                  readonly prefix: 'notification_recipient_id_created_at_idx';
+                  readonly columns: readonly ['recipient_id', 'created_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'notification_recipient_id_idx_1e4ca6fd';
+                  readonly prefix: 'notification_recipient_id_idx';
+                  readonly columns: readonly ['recipient_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'notification_recipient_id_read_at_idx_0dd43848';
+                  readonly prefix: 'notification_recipient_id_read_at_idx';
+                  readonly columns: readonly ['recipient_id', 'read_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'notification';
+                    readonly columns: readonly ['recipient_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'employee';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly office: {
               columns: {
                 readonly created_at: {
@@ -2273,6 +2427,20 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['accrual', 'request', 'reversal', 'adjustment'];
             };
+            readonly NotificationType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'leave.requested',
+                'leave.approved',
+                'leave.rejected',
+                'leave.cancelled',
+                'correction.requested',
+                'correction.approved',
+                'correction.rejected',
+                'correction.cancelled',
+                'attendance.incomplete',
+              ];
+            };
             readonly PeriodStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly ['open', 'locked', 'exported'];
@@ -2364,6 +2532,10 @@ type ContractBase = Omit<
     readonly leave_type: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'LeaveType';
+    };
+    readonly notification: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Notification';
     };
     readonly office: { readonly namespace: 'public' & NamespaceId; readonly model: 'Office' };
     readonly pay_period: {
@@ -2973,6 +3145,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['recipientId'];
+                };
+              };
               readonly office: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3430,6 +3613,82 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly isPaid: { readonly column: 'isPaid' };
                 readonly name: { readonly column: 'name' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly Notification: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deliveryKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly payload: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly readAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly recipientId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly recipient: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Employee';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['recipientId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'notification';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly deliveryKey: { readonly column: 'delivery_key' };
+                readonly id: { readonly column: 'id' };
+                readonly payload: { readonly column: 'payload' };
+                readonly readAt: { readonly column: 'read_at' };
+                readonly recipientId: { readonly column: 'recipient_id' };
+                readonly type: { readonly column: 'type' };
                 readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
@@ -3981,6 +4240,20 @@ type ContractBase = Omit<
               { readonly name: 'ADJUSTMENT'; readonly value: 'adjustment' },
             ];
           };
+          readonly NotificationType: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'LEAVE_REQUESTED'; readonly value: 'leave.requested' },
+              { readonly name: 'LEAVE_APPROVED'; readonly value: 'leave.approved' },
+              { readonly name: 'LEAVE_REJECTED'; readonly value: 'leave.rejected' },
+              { readonly name: 'LEAVE_CANCELLED'; readonly value: 'leave.cancelled' },
+              { readonly name: 'CORRECTION_REQUESTED'; readonly value: 'correction.requested' },
+              { readonly name: 'CORRECTION_APPROVED'; readonly value: 'correction.approved' },
+              { readonly name: 'CORRECTION_REJECTED'; readonly value: 'correction.rejected' },
+              { readonly name: 'CORRECTION_CANCELLED'; readonly value: 'correction.cancelled' },
+              { readonly name: 'ATTENDANCE_INCOMPLETE'; readonly value: 'attendance.incomplete' },
+            ];
+          };
           readonly PeriodStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -4045,6 +4318,17 @@ type ContractBase = Omit<
             { readonly name: 'REQUEST'; readonly value: 'request' },
             { readonly name: 'REVERSAL'; readonly value: 'reversal' },
             { readonly name: 'ADJUSTMENT'; readonly value: 'adjustment' },
+          ];
+          readonly NotificationType: readonly [
+            { readonly name: 'LEAVE_REQUESTED'; readonly value: 'leave.requested' },
+            { readonly name: 'LEAVE_APPROVED'; readonly value: 'leave.approved' },
+            { readonly name: 'LEAVE_REJECTED'; readonly value: 'leave.rejected' },
+            { readonly name: 'LEAVE_CANCELLED'; readonly value: 'leave.cancelled' },
+            { readonly name: 'CORRECTION_REQUESTED'; readonly value: 'correction.requested' },
+            { readonly name: 'CORRECTION_APPROVED'; readonly value: 'correction.approved' },
+            { readonly name: 'CORRECTION_REJECTED'; readonly value: 'correction.rejected' },
+            { readonly name: 'CORRECTION_CANCELLED'; readonly value: 'correction.cancelled' },
+            { readonly name: 'ATTENDANCE_INCOMPLETE'; readonly value: 'attendance.incomplete' },
           ];
           readonly PeriodStatus: readonly [
             { readonly name: 'OPEN'; readonly value: 'open' },
@@ -4376,6 +4660,43 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'leave_type';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'notification';
+            readonly field: 'created_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'notification';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'notification';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };

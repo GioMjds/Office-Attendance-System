@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DateTime } from 'luxon';
 import { PrismaService } from '../../database/prisma.service.js';
 import {
@@ -24,6 +25,7 @@ import {
 import { calculateAttendanceDay } from './domain/attendance-calculator.js';
 import { isDateInLockedPeriod } from './domain/period-guards.js';
 import { shiftWindow } from './domain/shift-window.js';
+import type { IncompleteDayPayload } from './attendance.events.js';
 import {
   currentResponseSchema,
   type ListDaysQuery,
@@ -47,6 +49,7 @@ export class AttendanceService {
     private readonly scopes: ScopeService,
     private readonly clock: ClockService,
     private readonly config: ConfigService,
+    private readonly events: EventEmitter2,
   ) {}
 
   private cutoffMinutes(): number {
@@ -162,6 +165,7 @@ export class AttendanceService {
             continue;
           }
           if (!(now.getTime() > win.cutoffEnd.getTime())) continue;
+          let incomplete = false;
           await this.prisma.db.transaction(async (tx) => {
             const lockedEmployee = await tx.orm.public.Employee.where({
               id: employeeId,
@@ -176,9 +180,21 @@ export class AttendanceService {
             if (day?.locked) return;
             const periods = await tx.orm.public.PayPeriod.all();
             if (isDateInLockedPeriod(workDate, periods)) return;
-            await this.recomputeDay(tx, employeeId, workDate, schedule);
+            const recomputed = await this.recomputeDay(
+              tx,
+              employeeId,
+              workDate,
+              schedule,
+            );
+            incomplete = recomputed.status === 'incomplete';
             processed++;
           });
+          if (incomplete) {
+            await this.emitQuiet('attendance.incomplete', {
+              employeeId,
+              workDate,
+            } satisfies IncompleteDayPayload);
+          }
         }
       }
     }
@@ -336,5 +352,15 @@ export class AttendanceService {
         toDateOnly(r.startDate) <= workDate &&
         workDate <= toDateOnly(r.endDate),
     );
+  }
+
+  private async emitQuiet(event: string, payload: unknown) {
+    try {
+      await this.events.emitAsync(event, payload);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to emit ${event}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

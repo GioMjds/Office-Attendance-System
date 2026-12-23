@@ -27,6 +27,8 @@ import { sumLedgerEntries } from './domain/ledger-balance.js';
 import type {
   LeaveApprovedPayload,
   LeaveCancelledPayload,
+  LeaveRejectedPayload,
+  LeaveRequestedPayload,
 } from './leave.events.js';
 import {
   leaveBalanceResponseSchema,
@@ -183,7 +185,7 @@ export class LeaveService {
         'A reason is required for leave requests.',
       );
     }
-    return this.prisma.db.transaction(async (tx) => {
+    const result = await this.prisma.db.transaction(async (tx) => {
       const employee = await this.lockEmployee(tx, actor.employeeId);
 
       const leaveType = await tx.orm.public.LeaveType.where({
@@ -275,8 +277,17 @@ export class LeaveService {
         reason,
         status: 'pending',
       });
-      return mapLeaveRequest(created);
+      return {
+        request: mapLeaveRequest(created),
+        event: {
+          requestId: created.id,
+          employeeId: employee.id,
+          managerId: employee.managerId,
+        } satisfies LeaveRequestedPayload,
+      };
     });
+    await this.emitQuiet('leave.requested', result.event);
+    return result.request;
   }
 
   async listRequests(
@@ -400,6 +411,10 @@ export class LeaveService {
         return {
           request: mapLeaveRequest(updated),
           event: null as LeaveApprovedPayload | null,
+          rejection: {
+            requestId: request.id,
+            employeeId: employee.id,
+          } satisfies LeaveRejectedPayload,
         };
       }
 
@@ -452,10 +467,13 @@ export class LeaveService {
           startDate: toDateOnly(request.startDate),
           endDate: toDateOnly(request.endDate),
         } satisfies LeaveApprovedPayload,
+        rejection: null as LeaveRejectedPayload | null,
       };
     });
 
     if (result.event) await this.emitQuiet('leave.approved', result.event);
+    if (result.rejection)
+      await this.emitQuiet('leave.rejected', result.rejection);
     return result.request;
   }
 

@@ -542,6 +542,29 @@ const MATRIX: MatrixRow[] = [
       superAll: 200,
     },
   },
+  {
+    key: 'GET /notifications',
+    send: () => ({ method: 'GET', path: `${P}/notifications` }),
+    expect: { ...allAuthenticated(200), anonymous: 401 },
+  },
+  {
+    key: 'GET /notifications/unread-count',
+    send: () => ({ method: 'GET', path: `${P}/notifications/unread-count` }),
+    expect: { ...allAuthenticated(200), anonymous: 401 },
+  },
+  {
+    key: 'PATCH /notifications/:id/read',
+    send: () => ({
+      method: 'PATCH',
+      path: `${P}/notifications/11111111-1111-4111-8111-111111111111/read`,
+    }),
+    expect: { ...allAuthenticated(404), anonymous: 401 },
+  },
+  {
+    key: 'POST /notifications/read-all',
+    send: () => ({ method: 'POST', path: `${P}/notifications/read-all` }),
+    expect: { ...allAuthenticated(200), anonymous: 401 },
+  },
 
   {
     key: 'POST /periods',

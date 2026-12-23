@@ -27,6 +27,7 @@ export const PERMISSIONS = [
   'correction:read',
   'correction:approve',
   'correction:cancel',
+  'notification:read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -46,6 +47,7 @@ const EMPLOYEE_PERMISSIONS = [
   'correction:read',
   'correction:cancel',
   'employees:read',
+  'notification:read',
 ] satisfies readonly Permission[];
 
 const MANAGER_PERMISSIONS = [
@@ -63,6 +65,7 @@ export const ROLE_PERMISSIONS = {
     'attendance:read',
     'employees:read',
     'period:export',
+    'notification:read',
   ]),
 } as Readonly<Record<Role, ReadonlySet<Permission>>>;
 

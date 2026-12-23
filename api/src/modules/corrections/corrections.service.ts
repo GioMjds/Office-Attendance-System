@@ -39,7 +39,12 @@ import type {
 } from './corrections.schema.js';
 import type { CorrectionRequestRow } from './corrections.types.js';
 import { isVisible, mapCorrectionRequest } from './corrections.utils.js';
-import type { CorrectionApprovedPayload } from './corrections.events.js';
+import type {
+  CorrectionApprovedPayload,
+  CorrectionCancelledPayload,
+  CorrectionRejectedPayload,
+  CorrectionRequestedPayload,
+} from './corrections.events.js';
 
 interface LockedEmployee {
   readonly id: string;
@@ -73,7 +78,7 @@ export class CorrectionsService {
     const proposedIn = input.proposedIn ? new Date(input.proposedIn) : null;
     const proposedOut = input.proposedOut ? new Date(input.proposedOut) : null;
     try {
-      return await this.prisma.db.transaction(async (tx) => {
+      const result = await this.prisma.db.transaction(async (tx) => {
         const employee = await this.lockEmployee(tx, actor.employeeId);
         const office = await this.officeOrThrow(tx, employee.officeId);
 
@@ -103,8 +108,17 @@ export class CorrectionsService {
           reason: input.reason,
           status: 'pending',
         });
-        return mapCorrectionRequest(created as CorrectionRequestRow);
+        return {
+          request: mapCorrectionRequest(created as CorrectionRequestRow),
+          event: {
+            requestId: created.id,
+            employeeId: employee.id,
+            managerId: employee.managerId,
+          } satisfies CorrectionRequestedPayload,
+        };
       });
+      await this.emitQuiet('correction.requested', result.event);
+      return result.request;
     } catch (err) {
       throw conflictOr(
         err,
@@ -194,7 +208,7 @@ export class CorrectionsService {
       );
     }
 
-    return this.prisma.db.transaction(async (tx) => {
+    const result = await this.prisma.db.transaction(async (tx) => {
       const employee = await this.lockEmployee(tx, peek.employeeId);
       const request = (await tx.orm.public.CorrectionRequest.where({ id })
         .forUpdate()
@@ -243,8 +257,16 @@ export class CorrectionsService {
         before: { status: request.status },
         after: { status: 'cancelled' },
       });
-      return mapCorrectionRequest(updated as CorrectionRequestRow);
+      return {
+        request: mapCorrectionRequest(updated as CorrectionRequestRow),
+        event: {
+          requestId: request.id,
+          employeeId: employee.id,
+        } satisfies CorrectionCancelledPayload,
+      };
     });
+    await this.emitQuiet('correction.cancelled', result.event);
+    return result.request;
   }
 
   async decide(
@@ -331,6 +353,10 @@ export class CorrectionsService {
         return {
           request: mapCorrectionRequest(updated as CorrectionRequestRow),
           event: null as CorrectionApprovedPayload | null,
+          rejection: {
+            requestId: request.id,
+            employeeId: employee.id,
+          } satisfies CorrectionRejectedPayload,
         };
       }
 
@@ -387,10 +413,13 @@ export class CorrectionsService {
           employeeId: employee.id,
           workDate: toDateOnly(request.workDate),
         } satisfies CorrectionApprovedPayload,
+        rejection: null as CorrectionRejectedPayload | null,
       };
     });
 
     if (result.event) await this.emitQuiet('correction.approved', result.event);
+    if (result.rejection)
+      await this.emitQuiet('correction.rejected', result.rejection);
     return result.request;
   }
 

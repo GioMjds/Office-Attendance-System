@@ -1,8 +1,17 @@
-export interface LeaveApprovedPayload {
+interface LeaveEventPayload {
   requestId: string;
   employeeId: string;
+}
+
+export interface LeaveApprovedPayload extends LeaveEventPayload {
   startDate: string;
   endDate: string;
 }
 
-export interface LeaveCancelledPayload extends LeaveApprovedPayload {}
+export type LeaveCancelledPayload = LeaveApprovedPayload;
+
+export interface LeaveRequestedPayload extends LeaveEventPayload {
+  managerId: string | null;
+}
+
+export type LeaveRejectedPayload = LeaveEventPayload;
