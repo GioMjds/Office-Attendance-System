@@ -8,7 +8,7 @@ import type { Permission } from '@/api/types';
 import { useAuth } from '@/auth/use-auth';
 import { Button } from '@/components/ui/button';
 import { roleLabel } from '@/lib/labels';
-import { hasPermission } from '@/lib/permissions';
+import { hasAnyPermission, hasPermission } from '@/lib/permissions';
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: ({ context, location }) => {
@@ -36,13 +36,19 @@ interface NavItem {
     | '/admin/periods'
     | '/admin/audit';
   permission?: Permission;
+  /** Shown when the role holds any of these (e.g. Approvals: leave or correction approvers). */
+  anyOf?: readonly Permission[];
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '/' },
   { label: 'Attendance', to: '/attendance' },
   { label: 'Leave', to: '/leave' },
-  { label: 'Approvals', to: '/approvals', permission: 'leave:approve' },
+  {
+    label: 'Approvals',
+    to: '/approvals',
+    anyOf: ['leave:approve', 'correction:approve'],
+  },
   {
     label: 'Employees',
     to: '/admin/employees',
@@ -87,11 +93,15 @@ function AppLayout() {
             Office Attendance
           </span>
           <nav className="flex flex-wrap items-center gap-1">
-            {NAV_ITEMS.filter(
-              (item) =>
+            {NAV_ITEMS.filter((item) => {
+              if (item.anyOf) {
+                return hasAnyPermission(employee?.role, item.anyOf);
+              }
+              return (
                 !item.permission ||
-                hasPermission(employee?.role, item.permission),
-            ).map((item) => (
+                hasPermission(employee?.role, item.permission)
+              );
+            }).map((item) => (
               <Link
                 key={item.to}
                 to={item.to}

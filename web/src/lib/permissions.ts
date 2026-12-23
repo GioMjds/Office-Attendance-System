@@ -11,12 +11,16 @@ const EMPLOYEE_PERMISSIONS = [
   'leave:request',
   'leave:read',
   'leave:cancel',
+  'correction:request',
+  'correction:read',
+  'correction:cancel',
   'employees:read',
 ] as const satisfies readonly Permission[];
 
 const MANAGER_PERMISSIONS = [
   ...EMPLOYEE_PERMISSIONS,
   'leave:approve',
+  'correction:approve',
 ] as const satisfies readonly Permission[];
 
 const HR_PERMISSIONS = [
@@ -27,6 +31,10 @@ const HR_PERMISSIONS = [
   'leave:read',
   'leave:approve',
   'leave:cancel',
+  'correction:request',
+  'correction:read',
+  'correction:approve',
+  'correction:cancel',
   'employees:read',
   'employees:manage',
   'schedules:manage',

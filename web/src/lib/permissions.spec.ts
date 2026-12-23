@@ -11,6 +11,19 @@ describe('permissions', () => {
     expect(hasPermission('hr', 'audit:read')).toBe(true);
   });
 
+  it('mirrors the API correction grants', () => {
+    expect(hasPermission('employee', 'correction:request')).toBe(true);
+    expect(hasPermission('employee', 'correction:read')).toBe(true);
+    expect(hasPermission('employee', 'correction:cancel')).toBe(true);
+    expect(hasPermission('employee', 'correction:approve')).toBe(false);
+    expect(hasPermission('manager', 'correction:approve')).toBe(true);
+    expect(hasPermission('hr', 'correction:request')).toBe(true);
+    expect(hasPermission('hr', 'correction:read')).toBe(true);
+    expect(hasPermission('hr', 'correction:approve')).toBe(true);
+    expect(hasPermission('hr', 'correction:cancel')).toBe(true);
+    expect(hasPermission('payroll', 'correction:read')).toBe(false);
+  });
+
   it('keeps payroll read-only', () => {
     expect(hasPermission('payroll', 'period:export')).toBe(true);
     expect(hasPermission('payroll', 'attendance:punch')).toBe(false);

@@ -1,5 +1,6 @@
 import type {
   AttendanceStatus,
+  CorrectionStatus,
   EmployeeStatus,
   LeaveStatus,
   PeriodStatus,
@@ -56,6 +57,17 @@ export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = {
 
 export function leaveStatusLabel(status: LeaveStatus): string {
   return LEAVE_STATUS_LABELS[status];
+}
+
+export const CORRECTION_STATUS_LABELS: Record<CorrectionStatus, string> = {
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+};
+
+export function correctionStatusLabel(status: CorrectionStatus): string {
+  return CORRECTION_STATUS_LABELS[status];
 }
 
 export const PERIOD_STATUS_LABELS: Record<PeriodStatus, string> = {

@@ -29,6 +29,10 @@ export const PERMISSIONS = [
   'period:unlock',
   'period:export',
   'audit:read',
+  'correction:request',
+  'correction:read',
+  'correction:approve',
+  'correction:cancel',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -208,6 +212,33 @@ export interface LeaveBalanceEntry {
 export interface LeaveBalanceResponse {
   employeeId: string;
   balances: LeaveBalanceEntry[];
+}
+
+// ---------------------------------------------------------------------------
+// Corrections (api/src/modules/corrections/corrections.schema.ts)
+// ---------------------------------------------------------------------------
+
+export const CORRECTION_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+] as const;
+export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
+
+export interface CorrectionRequest {
+  id: string;
+  employeeId: string;
+  workDate: string;
+  proposedIn: string | null;
+  proposedOut: string | null;
+  reason: string;
+  status: CorrectionStatus;
+  approverId: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // ---------------------------------------------------------------------------
