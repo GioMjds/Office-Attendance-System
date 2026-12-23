@@ -17,12 +17,15 @@ Each phase is one week and ends with a tagged release (`v0.2.0`, `v0.3.0`, ...).
 | **P2.5**    | Notifications                       | Mon Mar 1 – Fri Mar 5   |
 | **P2.6**    | Frontend thin slice                 | Mon Mar 8 – Fri Mar 19  |
 
-## Current status (updated as of 2026-12-22)
+## Current status (updated as of 2026-12-23)
 
 - **P2.1 Corrections — done (T1–T8).** `corrections` module shipped: employee filing (14-day window, reason required, one pending per day, locked-period rejection), manager/HR approve–reject with decision-time eligibility re-derivation, approval inserts `source = correction` punches atomically and recomputes the day via the `correction.approved` event, requester/HR cancel, scope-filtered list/get, audit entries on decisions/cancels only. Permissions `correction:request/read/approve/cancel` granted (payroll: none).
 - **Tests:** domain spec (22 cases) + corrections e2e (18 scenarios incl. races, locked periods, HR fallback, read scoping) + 5 authorization-matrix rows. Unit 118/118 and e2e 521/521 green; lint/build clean.
+- **P2.2 §4.1 timebox (partial, by design) — done 2026-12-23.** Max session (16h) and future timestamps rejected on clock-out and HR adjustments (`SESSION_TOO_LONG`, `PUNCH_TIME_IN_FUTURE`, 422); other DTO bounds are listed as deferred under §4.1.
+- **P2.5 Notifications (in-app) — done 2026-12-23.** `notifications` module: `Notification` model with unique `deliveryKey` (idempotent inserts), `notification:read` granted to every role, four self-scoped routes (`GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `POST /notifications/read-all`; others' → 404), post-commit emits for leave/correction requested/rejected/cancelled and `attendance.incomplete` from the nightly job, `@OnEvent` listeners, authorization-matrix rows, and the web bell/badge (60s polling) + `/notifications` page.
+- **Deferred:** email delivery and preferences, websocket/push, manager digest, period lock/unlock notifications.
 - **Pending:** manual `v0.2.0` tag to close the phase.
-- **Next:** P2.2 Validations and edge-case hardening.
+- **Next:** finish P2.2 (edge-case catalogue) → P2.3.
 
 The frontend can be pulled forward if you want something visual earlier; the API is already usable from Swagger.
 
@@ -60,6 +63,14 @@ Tests: eligibility at decision time, locked-period rejection, duplicate pending 
 - Leave: maximum range length, no start in the distant past, reason length limits.
 - Consistent error codes for every business-rule violation, documented in Swagger.
 - Review every DTO for bounds, enums, and string lengths.
+
+Deferred DTO follow-ups (audited 2026-12-23, not fixed in the §4.1 timebox):
+
+- Adjustment `workDate` vs `occurredAt` consistency (derive from the timestamp or reject a mismatch).
+- Leave request maximum range length and a bound on starts in the distant past.
+- Leave type `annualAllowance` upper bound.
+- Pay period maximum range length.
+- Employee password-change path (separate task, not a bound).
 
 ### 4.2 Edge-case catalogue
 
