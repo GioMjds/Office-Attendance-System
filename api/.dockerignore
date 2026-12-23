@@ -1,0 +1,21 @@
+# Dependencies / build output (installed and built inside the image)
+node_modules
+dist
+coverage
+
+# Secrets and local state — injected at runtime (compose env_file),
+# never baked into the image
+.env
+.env.*
+!.env.example
+.neon
+
+# VCS, logs, temp files, local agent skills
+.git
+logs
+*.log
+.temp
+.tmp
+.devin
+.claude
+.agents
