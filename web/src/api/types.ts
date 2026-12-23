@@ -33,6 +33,7 @@ export const PERMISSIONS = [
   'correction:read',
   'correction:approve',
   'correction:cancel',
+  'notification:read',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -239,6 +240,45 @@ export interface CorrectionRequest {
   decisionNote: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (api/src/modules/notifications/notifications.schema.ts)
+// ---------------------------------------------------------------------------
+
+export const NOTIFICATION_TYPES = [
+  'leave.requested',
+  'leave.approved',
+  'leave.rejected',
+  'leave.cancelled',
+  'correction.requested',
+  'correction.approved',
+  'correction.rejected',
+  'correction.cancelled',
+  'attendance.incomplete',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/** Named AppNotification to avoid shadowing the DOM Notification type. */
+export interface AppNotification {
+  id: string;
+  recipientId: string;
+  type: NotificationType;
+  payload: Record<string, unknown>;
+  readAt: string | null;
+  deliveryKey: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET /notifications/unread-count */
+export interface UnreadCountResponse {
+  unreadCount: number;
+}
+
+/** POST /notifications/read-all */
+export interface ReadAllResponse {
+  updated: number;
 }
 
 // ---------------------------------------------------------------------------

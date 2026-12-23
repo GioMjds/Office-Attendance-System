@@ -236,8 +236,10 @@ function ApprovalRow({
         decision,
         decisionNote: note || undefined,
       }),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ['leave'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['leave'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
   });
 
   return (
@@ -290,6 +292,7 @@ function CorrectionApprovalRow({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['corrections'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 

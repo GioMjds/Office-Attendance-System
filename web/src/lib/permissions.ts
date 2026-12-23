@@ -15,6 +15,7 @@ const EMPLOYEE_PERMISSIONS = [
   'correction:read',
   'correction:cancel',
   'employees:read',
+  'notification:read',
 ] as const satisfies readonly Permission[];
 
 const MANAGER_PERMISSIONS = [
@@ -43,12 +44,14 @@ const HR_PERMISSIONS = [
   'period:unlock',
   'period:export',
   'audit:read',
+  'notification:read',
 ] as const satisfies readonly Permission[];
 
 const PAYROLL_PERMISSIONS = [
   'attendance:read',
   'employees:read',
   'period:export',
+  'notification:read',
 ] as const satisfies readonly Permission[];
 
 export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =

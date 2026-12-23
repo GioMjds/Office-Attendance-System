@@ -65,8 +65,10 @@ function LeavePage() {
 
   const cancel = useMutation({
     mutationFn: (id: string) => leaveApi.cancel(id),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ['leave'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['leave'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
   });
 
   const typeName = (leaveTypeId: string) =>
@@ -313,6 +315,7 @@ function RequestForm({ role, types }: { role: Role; types: LeaveType[] }) {
     onSuccess: () => {
       resetField('reason');
       void queryClient.invalidateQueries({ queryKey: ['leave'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 

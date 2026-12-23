@@ -4,7 +4,10 @@ import {
   Outlet,
   redirect,
 } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Bell } from '@phosphor-icons/react';
 import type { Permission } from '@/api/types';
+import { notificationsApi } from '@/api/services/notifications';
 import { useAuth } from '@/auth/use-auth';
 import { Button } from '@/components/ui/button';
 import { roleLabel } from '@/lib/labels';
@@ -114,6 +117,7 @@ function AppLayout() {
           </nav>
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <span className="text-xs text-muted-foreground">
             {employee ? `${employee.firstName} ${employee.lastName}` : ''}
             {employee ? ` · ${roleLabel(employee.role)}` : ''}
@@ -127,5 +131,34 @@ function AppLayout() {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+function NotificationBell() {
+  const session = useAuth();
+  const canRead = hasPermission(session.employee?.role, 'notification:read');
+  const unread = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: notificationsApi.unreadCount,
+    enabled: canRead,
+    refetchInterval: 60_000, // polling, no websocket in V1
+  });
+  if (!canRead) return null;
+  const count = unread.data?.unreadCount ?? 0;
+  return (
+    <Link
+      to="/notifications"
+      className="relative px-2 py-1 text-muted-foreground hover:text-foreground"
+      aria-label={
+        count > 0 ? `Notifications, ${count} unread` : 'Notifications'
+      }
+    >
+      <Bell className="size-4" />
+      {count > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center border border-border bg-destructive px-1 text-[10px] leading-none text-white">
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
   );
 }

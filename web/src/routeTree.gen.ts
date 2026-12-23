@@ -15,6 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
 import { Route as AppLeaveRouteImport } from './routes/_app/leave'
+import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminEmployeesRouteImport } from './routes/_app/admin/employees'
 import { Route as AppAdminLeaveTypesRouteImport } from './routes/_app/admin/leave-types'
@@ -49,6 +50,11 @@ const AppAttendanceRoute = AppAttendanceRouteImport.update({
 const AppLeaveRoute = AppLeaveRouteImport.update({
   id: '/leave',
   path: '/leave',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/approvals': typeof AppApprovalsRoute
   '/attendance': typeof AppAttendanceRoute
   '/leave': typeof AppLeaveRoute
+  '/notifications': typeof AppNotificationsRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/employees': typeof AppAdminEmployeesRoute
   '/admin/leave-types': typeof AppAdminLeaveTypesRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/approvals': typeof AppApprovalsRoute
   '/attendance': typeof AppAttendanceRoute
   '/leave': typeof AppLeaveRoute
+  '/notifications': typeof AppNotificationsRoute
   '/': typeof AppIndexRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/employees': typeof AppAdminEmployeesRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/_app/approvals': typeof AppApprovalsRoute
   '/_app/attendance': typeof AppAttendanceRoute
   '/_app/leave': typeof AppLeaveRoute
+  '/_app/notifications': typeof AppNotificationsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/employees': typeof AppAdminEmployeesRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/attendance'
     | '/leave'
+    | '/notifications'
     | '/admin/audit'
     | '/admin/employees'
     | '/admin/leave-types'
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/attendance'
     | '/leave'
+    | '/notifications'
     | '/'
     | '/admin/audit'
     | '/admin/employees'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/_app/approvals'
     | '/_app/attendance'
     | '/_app/leave'
+    | '/_app/notifications'
     | '/_app/'
     | '/_app/admin/audit'
     | '/_app/admin/employees'
@@ -215,6 +227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLeaveRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/notifications': {
+      id: '/_app/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/audit': {
       id: '/_app/admin/audit'
       path: '/admin/audit'
@@ -264,6 +283,7 @@ interface AppRouteChildren {
   AppApprovalsRoute: typeof AppApprovalsRoute
   AppAttendanceRoute: typeof AppAttendanceRoute
   AppLeaveRoute: typeof AppLeaveRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminEmployeesRoute: typeof AppAdminEmployeesRoute
@@ -277,6 +297,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApprovalsRoute: AppApprovalsRoute,
   AppAttendanceRoute: AppAttendanceRoute,
   AppLeaveRoute: AppLeaveRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminEmployeesRoute: AppAdminEmployeesRoute,

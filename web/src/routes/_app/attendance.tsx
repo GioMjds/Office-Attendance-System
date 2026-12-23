@@ -320,6 +320,7 @@ function DayDetail({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['corrections'] });
       void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
   const day = dayQuery.data;
@@ -563,8 +564,10 @@ function CorrectionForm({
           : {}),
         reason: values.reason.trim(),
       }),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ['corrections'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['corrections'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
   });
 
   const onSubmit = handleSubmit((values) => create.mutate(values));
