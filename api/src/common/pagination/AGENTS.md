@@ -5,7 +5,7 @@ Scope: api/src/common/pagination/ - resolvePagination() / paginatedResult() (cap
 ## In this codebase
 
 - resolvePagination() parses page and limit query params with sane defaults (page 1, limit 50) and a hard cap (max 100).
-- paginatedResult() takes a Prisma Promise<T> and returns { data, meta: { page, limit, total, totalPages} }.
+- paginatedResult() takes a Prisma `Promise<T>` and returns { data, meta: { page, limit, total, totalPages} }.
 
 ## Rules
 

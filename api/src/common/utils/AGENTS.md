@@ -27,17 +27,6 @@ Scope: `api/src/common/utils/` - small pure helpers shared across modules.
   `first-header-value.ts` - match existing import paths), named exports. Test
   beside it: `<name>.util.spec.ts` (Vitest).
 
-## Gotchas
-
-- Framework-free helpers with zero Nest coupling may belong in
-  `api/src/shared/` instead - this folder is for helpers used by `common/`
-  primitives or multiple modules. Pick one home, do not duplicate.
-- HTML-escaping is currently copy-pasted in three places
-  (`integrations/resend/resend.service.ts`, `modules/notifications/`,
-  `modules/telegram-workflow/`). Never add a fourth copy; consolidate into a
-  util here when next touching those files.
-- Do not use utils as a dumping ground to avoid deciding ownership.
-
 ## Reference
 
 - Parent: `../AGENTS.md`. Global NestJS rules: `../../../AGENTS.md`.

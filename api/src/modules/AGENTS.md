@@ -10,7 +10,7 @@ Scope: `api/src/modules/` - feature modules, one folder per business capability.
 2. Validate input with a Zod schema in the module folder
    (`<name>.schema.ts`) bound via `@Body({ schema })` / `@Query({ schema })`,
    the input type exported with `z.infer`.
-3. Import the adapter/feature modules whose exported providers you inject. 
+3. Import the adapter/feature modules whose exported providers you inject.
    Never inject a provider
    whose module you did not import.
 4. Register the module in `app.module.ts` imports.
@@ -65,22 +65,6 @@ Scope: `api/src/modules/` - feature modules, one folder per business capability.
   to inject its **exported** providers, and type-only imports of
   `*.events.ts` payloads. Injecting a non-exported provider across modules
   must fail DI - that failure is the boundary working, not a bug to bypass.
-
-## Gotchas
-
-- `verification/` is the validation exception: plain `@Body()` with the
-  schema enforced by `schema.parse(...)` inside the service. New routes must
-  use `@Body({ schema })`; copy the exception only when the service must
-  normalize input before parsing.
-- `telegram-workflow/` reads its webhook payload unvalidated
-  (`@Body()` typed as `TelegramUpdatePayload`) and authenticates by the
-  secret header in the controller. Do not add `@Body({ schema })` there
-  without handling Telegram's full update shapes.
-- `inquiries` requires a consumed verified-email token before creating
-  anything, and media `url` values must be presign keys
-  (`requests/<uuid>-…`), enforced by schema regex - do not loosen either.
-- Keep queries in sync with `prisma/contract.prisma` via `contract:emit`;
-  see `../../prisma/AGENTS.md`.
 
 ## Reference
 
