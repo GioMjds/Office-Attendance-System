@@ -25,6 +25,7 @@ import { DepartmentsModule } from './modules/departments/departments.module.js';
 import { CorrectionsModule } from './modules/corrections/corrections.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OvertimeModule } from './modules/overtime/overtime.module.js';
+import { GeofencingModule } from './modules/geofencing/geofencing.module.js';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { OvertimeModule } from './modules/overtime/overtime.module.js';
     CorrectionsModule,
     NotificationsModule,
     OvertimeModule,
+    GeofencingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
